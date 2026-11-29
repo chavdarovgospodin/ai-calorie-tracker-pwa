@@ -1,4 +1,4 @@
-export type Locale = 'en' | 'bg'
+export type Locale = 'en' | 'bg';
 
 export const translations = {
   en: {
@@ -46,11 +46,20 @@ export const translations = {
     veryActiveDesc: 'Hard exercise 6-7 days/week',
     extremelyActiveDesc: 'Very hard exercise, physical job',
     next: 'Next',
+    back: 'Back',
     finish: 'Finish',
     calculatedDailyTarget: 'Calculated daily target',
     kcalPerDay: 'kcal / day',
     profileSaved: 'Profile saved! Welcome to Calio 🎉',
     failedToSaveProfile: 'Failed to save profile',
+    measurementsHint: "We'll use these to calculate your calorie needs",
+    goalHint: "We'll adjust your calorie target accordingly",
+    deficitPerDay: '500 kcal deficit per day',
+    maintainDesc: 'Stay at current weight',
+    surplusPerDay: '300 kcal surplus per day',
+    activityWeeklyHint: 'Choose your typical weekly activity level',
+    manualLogHint:
+      'If you plan to log your workouts manually in the app, choose a lower activity level. Your daily calorie target will automatically increase each time you log a workout.',
 
     // Dashboard
     todaysFood: "Today's Food",
@@ -73,7 +82,8 @@ export const translations = {
     text: 'Text',
     photo: 'Photo',
     describeYourMeal: 'Describe your meal',
-    mealPlaceholder: 'e.g. 2 scrambled eggs with toast and a cup of orange juice',
+    mealPlaceholder:
+      'e.g. 2 scrambled eggs with toast and a cup of orange juice',
     tapToSelectPhoto: 'Tap to take or select a photo',
     change: 'Change',
     additionalDescription: 'Additional description (optional)',
@@ -135,18 +145,21 @@ export const translations = {
     // Activity
     logActivity: 'Log Activity',
     describeWorkout: 'Describe your workout',
-    workoutPlaceholder: 'e.g. 30 minutes of running at moderate pace, then 20 minutes of weight training',
+    workoutPlaceholder:
+      'e.g. 30 minutes of running at moderate pace, then 20 minutes of weight training',
     howDidItFeel: 'How did it feel?',
     checkingActivity: 'Checking your activity...',
     makingSureWeCanCalculate: 'Making sure we can calculate this',
     calculatingCaloriesBurned: 'Calculating calories burned...',
     usingMETValues: 'Using MET values and your weight',
     min: 'min',
+    duration: 'Duration',
     logActivityButton: 'Log Activity',
     activityLogged: 'Activity logged!',
     pleaseDescribeWorkout: 'Please describe your workout',
     quickLog: 'Quick Log',
-    notAnActivity: "This doesn't look like a physical activity. Please describe a workout, sport, or exercise.",
+    notAnActivity:
+      "This doesn't look like a physical activity. Please describe a workout, sport, or exercise.",
     tooVague: 'Please be more specific about your activity.',
     addedToFavoritesActivity: 'Added to favorites ⭐',
     failedToLogActivity: 'Failed to log activity',
@@ -154,6 +167,9 @@ export const translations = {
     // History
     history: 'History',
     avgCalories: 'Avg. Calories',
+    avgProtein: 'Avg. Protein',
+    avgFat: 'Avg. Fat',
+    avgCarbs: 'Avg. Carbs',
     avgDiff: 'Total +/–',
     day: 'day',
     target: 'target',
@@ -164,6 +180,7 @@ export const translations = {
 
     // Settings
     settings: 'Settings',
+    profile: 'Profile',
     logout: 'Logout',
     account: 'Account',
     goal: 'Goal',
@@ -189,11 +206,28 @@ export const translations = {
     logAgain: 'Log again',
     logAgainForDate: 'Log for this day',
     logAgainForToday: 'Log for today',
+    edit: 'Edit',
+    save: 'Save',
+    cancel: 'Cancel',
+    entryUpdated: 'Entry updated',
+    activityUpdated: 'Activity updated',
+    failedToUpdate: 'Failed to update',
 
     // Validation
     invalidAge: 'Age must be between 10 and 120',
     invalidWeight: 'Weight must be between 20 and 300 kg',
     invalidHeight: 'Height must be between 100 and 250 cm',
+    noNegativeValues: 'Values cannot be negative',
+    caloriesMustBePositive: 'Calories must be greater than 0',
+
+    // Profile photo
+    changePhoto: 'Change photo',
+    uploadPhoto: 'Upload photo',
+    removePhoto: 'Remove photo',
+    photoUpdated: 'Profile photo updated',
+    photoRemoved: 'Profile photo removed',
+    failedToUploadPhoto: 'Failed to upload photo',
+    photoTooLarge: 'Image is too large (max 5MB)',
 
     // Water
     invalidWaterAmount: 'Please enter a valid amount (1–5000ml)',
@@ -210,6 +244,7 @@ export const translations = {
     liters: 'L',
     dailyWaterGoal: 'Daily water goal (ml)',
     waterGoalUpdated: 'Water goal updated!',
+    invalidWaterGoal: 'Water goal must be between 500 and 5000 ml',
 
     // Locale for dates
     dateLocale: 'en-US',
@@ -260,11 +295,20 @@ export const translations = {
     veryActiveDesc: 'Интензивни упражнения 6-7 дни/седмица',
     extremelyActiveDesc: 'Много интензивни упражнения, физическа работа',
     next: 'Напред',
+    back: 'Назад',
     finish: 'Завърши',
     calculatedDailyTarget: 'Изчислена дневна цел',
     kcalPerDay: 'ккал / ден',
     profileSaved: 'Профилът е запазен! Добре дошъл в Calio 🎉',
     failedToSaveProfile: 'Грешка при запазване на профила',
+    measurementsHint: 'Ще ги използваме, за да изчислим калорийните ти нужди',
+    goalHint: 'Ще коригираме калорийната ти цел според това',
+    deficitPerDay: '500 ккал дефицит на ден',
+    maintainDesc: 'Оставаш на текущото тегло',
+    surplusPerDay: '300 ккал излишък на ден',
+    activityWeeklyHint: 'Избери типичното си седмично ниво на активност',
+    manualLogHint:
+      'Ако смяташ да записваш тренировките си ръчно в приложението, избери по-ниско ниво на активност. Дневната ти калорийна цел ще се увеличава автоматично при всяка записана тренировка.',
 
     // Dashboard
     todaysFood: 'Храна за деня',
@@ -349,18 +393,21 @@ export const translations = {
     // Activity
     logActivity: 'Добави активност',
     describeWorkout: 'Опиши тренировката си',
-    workoutPlaceholder: 'напр. 30 минути бягане с умерено темпо, после 20 минути с тежести',
+    workoutPlaceholder:
+      'напр. 30 минути бягане с умерено темпо, после 20 минути с тежести',
     howDidItFeel: 'Как се почувства?',
     checkingActivity: 'Проверява активността...',
     makingSureWeCanCalculate: 'Проверяваме дали можем да изчислим',
     calculatingCaloriesBurned: 'Изчислява изгорените калории...',
     usingMETValues: 'Използва MET стойности и теглото ти',
     min: 'мин',
+    duration: 'Продължителност',
     logActivityButton: 'Запази активността',
     activityLogged: 'Активността е добавена!',
     pleaseDescribeWorkout: 'Моля опиши тренировката си',
     quickLog: 'Бързо добавяне',
-    notAnActivity: 'Това не изглежда като физическа активност. Опиши тренировка, спорт или упражнение.',
+    notAnActivity:
+      'Това не изглежда като физическа активност. Опиши тренировка, спорт или упражнение.',
     tooVague: 'Моля бъди по-конкретен за активността.',
     addedToFavoritesActivity: 'Добавено в любими ⭐',
     failedToLogActivity: 'Грешка при добавяне',
@@ -368,6 +415,9 @@ export const translations = {
     // History
     history: 'История',
     avgCalories: 'Средно калории',
+    avgProtein: 'Средно протеин',
+    avgFat: 'Средно мазнини',
+    avgCarbs: 'Средно въглехидрати',
     avgDiff: 'Общо +/–',
     day: 'ден',
     target: 'цел',
@@ -378,6 +428,7 @@ export const translations = {
 
     // Settings
     settings: 'Настройки',
+    profile: 'Профил',
     logout: 'Изход',
     account: 'Акаунт',
     goal: 'Цел',
@@ -403,11 +454,28 @@ export const translations = {
     logAgain: 'Добави отново',
     logAgainForDate: 'Добави за този ден',
     logAgainForToday: 'Добави за днес',
+    edit: 'Редактирай',
+    save: 'Запази',
+    cancel: 'Отказ',
+    entryUpdated: 'Записът е обновен',
+    activityUpdated: 'Активността е обновена',
+    failedToUpdate: 'Грешка при обновяване',
 
     // Validation
     invalidAge: 'Въведи възраст между 10 и 120',
     invalidWeight: 'Въведи тегло между 20 и 300 кг',
     invalidHeight: 'Въведи височина между 100 и 250 см',
+    noNegativeValues: 'Стойностите не могат да са отрицателни',
+    caloriesMustBePositive: 'Калориите трябва да са над 0',
+
+    // Profile photo
+    changePhoto: 'Смени снимката',
+    uploadPhoto: 'Качи снимка',
+    removePhoto: 'Премахни снимката',
+    photoUpdated: 'Профилната снимка е обновена',
+    photoRemoved: 'Профилната снимка е премахната',
+    failedToUploadPhoto: 'Грешка при качване на снимката',
+    photoTooLarge: 'Снимката е твърде голяма (макс. 5MB)',
 
     // Water
     invalidWaterAmount: 'Въведи валидно количество (1–5000мл)',
@@ -424,10 +492,11 @@ export const translations = {
     liters: 'л',
     dailyWaterGoal: 'Дневна цел за вода (мл)',
     waterGoalUpdated: 'Целта е обновена!',
+    invalidWaterGoal: 'Целта за вода трябва да е между 500 и 5000 мл',
 
     // Locale for dates
     dateLocale: 'bg-BG',
   },
-} as const
+} as const;
 
-export type TranslationKey = keyof typeof translations.en
+export type TranslationKey = keyof typeof translations.en;

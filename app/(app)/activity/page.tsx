@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import type { ActivityAnalysis, FavoriteActivity } from '@/lib/types'
 import { useLocale } from '@/lib/locale-context'
+import { invalidateDayData } from '@/lib/query-keys'
 
 function ConfidenceBadge({ confidence }: { confidence: number }) {
   const { t } = useLocale()
@@ -184,10 +185,11 @@ function AddActivity() {
         .ilike('name', result.activityName)
         .maybeSingle()
 
+      const favDuration = result.durationMinutes > 0 ? Math.round(result.durationMinutes) : null
       if (existing) {
         const { error } = await supabase
           .from('favorite_activities')
-          .update({ calories_burned: Math.round(result.caloriesBurned), use_count: existing.use_count + 1 })
+          .update({ calories_burned: Math.round(result.caloriesBurned), duration_minutes: favDuration, use_count: existing.use_count + 1 })
           .eq('id', existing.id)
         if (!error) {
           setIsFavorite(true)
@@ -197,7 +199,7 @@ function AddActivity() {
       } else {
         const { error } = await supabase
           .from('favorite_activities')
-          .insert({ user_id: user.id, name: result.activityName, calories_burned: Math.round(result.caloriesBurned), use_count: 1 })
+          .insert({ user_id: user.id, name: result.activityName, calories_burned: Math.round(result.caloriesBurned), duration_minutes: favDuration, use_count: 1 })
         if (error) {
           toast.error(t.failedToSaveFavorite)
         } else {
@@ -211,8 +213,11 @@ function AddActivity() {
 
   async function handleManualActivitySave() {
     if (!manualActivityName.trim()) { toast.error(t.pleaseDescribeWorkout); return }
-    const cal = parseInt(manualCaloriesBurned, 10)
-    if (!manualCaloriesBurned || isNaN(cal) || cal <= 0) { toast.error(t.pleaseEnterCaloriesBurned); return }
+    const calRaw = parseFloat(manualCaloriesBurned)
+    if (!manualCaloriesBurned || isNaN(calRaw)) { toast.error(t.pleaseEnterCaloriesBurned); return }
+    if (calRaw < 0) { toast.error(t.noNegativeValues); return }
+    const cal = Math.round(calRaw)
+    if (cal <= 0) { toast.error(t.caloriesMustBePositive); return }
     if (!user) return
     setManualActivitySaving(true)
     const { error } = await supabase.from('activity_entries').insert({
@@ -220,13 +225,14 @@ function AddActivity() {
       date,
       description: manualActivityName.trim(),
       calories_burned: cal,
+      duration_minutes: null,
       notes: notes || null,
       ai_confidence: null,
     })
     if (error) {
       toast.error(t.failedToSave)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['activity_entries'] })
+      invalidateDayData(queryClient, 'activity_entries', date)
       toast.success(t.activityLogged)
       router.push(`/?date=${date}`)
     }
@@ -242,6 +248,7 @@ function AddActivity() {
       date,
       description: fav.name,
       calories_burned: Math.round(fav.calories_burned),
+      duration_minutes: fav.duration_minutes ?? null,
       notes: null,
       ai_confidence: null,
     })
@@ -257,7 +264,7 @@ function AddActivity() {
       .update({ use_count: fav.use_count + 1 })
       .eq('id', fav.id)
 
-    queryClient.invalidateQueries({ queryKey: ['activity_entries'] })
+    invalidateDayData(queryClient, 'activity_entries', date)
     queryClient.invalidateQueries({ queryKey: ['favorite_activities', user.id] })
     toast.success(`${fav.name} ${t.activityLogged}`)
     router.push(`/?date=${date}`)
@@ -332,6 +339,7 @@ function AddActivity() {
       date,
       description: result.activityName,
       calories_burned: Math.round(result.caloriesBurned),
+      duration_minutes: result.durationMinutes > 0 ? Math.round(result.durationMinutes) : null,
       notes: notes || null,
       ai_confidence: result.confidence,
     })
@@ -339,7 +347,7 @@ function AddActivity() {
     if (error) {
       toast.error(t.failedToSave + ': ' + error.message)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['activity_entries'] })
+      invalidateDayData(queryClient, 'activity_entries', date)
       toast.success(t.activityLogged)
       router.push(`/?date=${date}`)
     }
@@ -450,6 +458,8 @@ function AddActivity() {
               <input
                 type="number"
                 inputMode="numeric"
+                min={0}
+                step={1}
                 value={manualCaloriesBurned}
                 onChange={(e) => setManualCaloriesBurned(e.target.value)}
                 placeholder="0"

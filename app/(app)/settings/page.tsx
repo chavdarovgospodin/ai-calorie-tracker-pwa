@@ -10,6 +10,7 @@ import { calculateFromProfile } from '@/lib/calculations';
 import type { UserProfile } from '@/lib/types';
 import { useLocale } from '@/lib/locale-context';
 import type { Locale } from '@/lib/i18n';
+import AvatarUpload from '@/components/AvatarUpload';
 
 type ProfileFields = Pick<
   UserProfile,
@@ -112,7 +113,7 @@ export default function SettingsPage() {
       return;
     }
     if (waterGoal === undefined) {
-      toast.error('Water goal must be between 500 and 5000 ml');
+      toast.error(t.invalidWaterGoal);
       return;
     }
     setSaving(true);
@@ -144,6 +145,12 @@ export default function SettingsPage() {
     if (error) {
       toast.error(t.failedToSave + ': ' + error.message);
     } else {
+      // Keep the JWT mirror in sync (see middleware onboarding check).
+      if (user.user_metadata?.onboarding_completed !== true) {
+        await supabase.auth.updateUser({
+          data: { onboarding_completed: true },
+        });
+      }
       toast.success(t.profileUpdated);
       queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
     }
@@ -185,9 +192,18 @@ export default function SettingsPage() {
       </div>
 
       {/* Account info */}
-      <div className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4 mb-5">
-        <p className="text-xs text-[#64748B] mb-1">{t.account}</p>
-        <p className="font-medium text-[#F8FAFC]">{user?.email}</p>
+      <div className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4 mb-5 space-y-4">
+        {user && (
+          <AvatarUpload
+            userId={user.id}
+            avatarUrl={profileData?.avatar_url ?? null}
+            email={user.email ?? ''}
+          />
+        )}
+        <div>
+          <p className="text-xs text-[#64748B] mb-1">{t.account}</p>
+          <p className="font-medium text-[#F8FAFC]">{user?.email}</p>
+        </div>
       </div>
 
       {/* Language Section */}
@@ -220,7 +236,7 @@ export default function SettingsPage() {
       {/* Profile fields */}
       <div className="space-y-4">
         <h2 className="text-sm font-semibold text-[#64748B] uppercase tracking-wide">
-          Profile
+          {t.profile}
         </h2>
 
         <div className="grid grid-cols-3 gap-3">
@@ -382,7 +398,7 @@ export default function SettingsPage() {
             step={100}
           />
           {waterGoalStr && waterGoal === undefined && (
-            <p className="text-xs text-red-400 mt-1">Water goal must be between 500 and 5000 ml</p>
+            <p className="text-xs text-red-400 mt-1">{t.invalidWaterGoal}</p>
           )}
         </div>
 

@@ -1,7 +1,7 @@
 'use client'
 
 import { useState, useRef } from 'react'
-import { Trash2, Flame } from 'lucide-react'
+import { Trash2, Flame, Pencil } from 'lucide-react'
 import type { ActivityEntry } from '@/lib/types'
 import { useLocale } from '@/lib/locale-context'
 
@@ -9,9 +9,10 @@ interface ActivityCardProps {
   entry: ActivityEntry
   onDelete: (id: string) => void
   onPress: (entry: ActivityEntry) => void
+  onEdit: (entry: ActivityEntry) => void
 }
 
-export default function ActivityCard({ entry, onDelete, onPress }: ActivityCardProps) {
+export default function ActivityCard({ entry, onDelete, onPress, onEdit }: ActivityCardProps) {
   const { t } = useLocale()
   const [confirmDelete, setConfirmDelete] = useState(false)
   const confirmRef = useRef(false)
@@ -44,11 +45,23 @@ export default function ActivityCard({ entry, onDelete, onPress }: ActivityCardP
         <div className="flex items-center gap-1 mt-1.5">
           <Flame size={12} className="text-amber-400" />
           <span className="text-xs text-amber-400 font-medium">{entry.calories_burned} {t.kcalBurned}</span>
+          {entry.duration_minutes != null && entry.duration_minutes > 0 && (
+            <span className="text-xs text-[#64748B] font-medium">· {entry.duration_minutes} {t.min}</span>
+          )}
         </div>
       </div>
 
-      <div className="flex items-center gap-2 shrink-0">
-        <span className="text-xl font-bold tabular-nums text-amber-400">{entry.calories_burned}</span>
+      <div className="flex items-center gap-1 shrink-0">
+        <span className="text-xl font-bold tabular-nums text-amber-400 mr-1">{entry.calories_burned}</span>
+        {!confirmDelete && (
+          <button
+            onClick={(e) => { e.stopPropagation(); onEdit(entry) }}
+            title={t.edit}
+            className="flex-shrink-0 rounded-xl px-2 py-1.5 text-[#64748B] hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors"
+          >
+            <Pencil size={14} />
+          </button>
+        )}
         <button
           onClick={handleDelete}
           title={confirmDelete ? 'Click again to confirm delete' : undefined}

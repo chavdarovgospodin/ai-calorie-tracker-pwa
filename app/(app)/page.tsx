@@ -18,6 +18,7 @@ import FoodDetailSheet from '@/components/FoodDetailSheet'
 import ActivityDetailSheet from '@/components/ActivityDetailSheet'
 import type { FoodEntry, ActivityEntry, UserProfile } from '@/lib/types'
 import { useLocale } from '@/lib/locale-context'
+import { invalidateDayData } from '@/lib/query-keys'
 
 export default function DashboardPage() {
   return (
@@ -36,6 +37,16 @@ function Dashboard() {
   const [profileOpen, setProfileOpen] = useState(false)
   const [selectedFood, setSelectedFood] = useState<FoodEntry | null>(null)
   const [selectedActivity, setSelectedActivity] = useState<ActivityEntry | null>(null)
+  const [openInEdit, setOpenInEdit] = useState(false)
+
+  function openFood(entry: FoodEntry, edit = false) {
+    setOpenInEdit(edit)
+    setSelectedFood(entry)
+  }
+  function openActivity(entry: ActivityEntry, edit = false) {
+    setOpenInEdit(edit)
+    setSelectedActivity(entry)
+  }
 
   useEffect(() => {
     const param = searchParams.get('date')
@@ -126,7 +137,7 @@ function Dashboard() {
     if (error) {
       toast.error(t.failedToDelete)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['food_entries', date] })
+      invalidateDayData(queryClient, 'food_entries', date)
       toast.success(t.entryDeleted)
     }
   }
@@ -136,7 +147,7 @@ function Dashboard() {
     if (error) {
       toast.error(t.failedToDeleteActivity)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['activity_entries', date] })
+      invalidateDayData(queryClient, 'activity_entries', date)
       toast.success(t.activityDeleted)
     }
   }
@@ -157,6 +168,7 @@ function Dashboard() {
 
   const userEmail = user?.email ?? ''
   const avatarLetter = userEmail ? userEmail[0].toUpperCase() : '?'
+  const avatarUrl = profile?.avatar_url ?? null
 
   return (
     <>
@@ -166,9 +178,14 @@ function Dashboard() {
         <DateNav date={date} onChange={setDate} earliestDate={earliestDate ?? today} />
         <button
           onClick={() => setProfileOpen(true)}
-          className="w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-bold text-white hover:bg-indigo-500 transition-colors"
+          className="w-9 h-9 rounded-full bg-indigo-600 flex items-center justify-center text-sm font-bold text-white hover:bg-indigo-500 transition-colors overflow-hidden"
         >
-          {avatarLetter}
+          {avatarUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+          ) : (
+            avatarLetter
+          )}
         </button>
       </div>
 
@@ -254,7 +271,8 @@ function Dashboard() {
                 key={entry.id}
                 entry={entry}
                 onDelete={handleDeleteFood}
-                onPress={setSelectedFood}
+                onPress={(e) => openFood(e)}
+                onEdit={(e) => openFood(e, true)}
               />
             ))}
           </div>
@@ -293,7 +311,8 @@ function Dashboard() {
                 key={entry.id}
                 entry={entry}
                 onDelete={handleDeleteActivity}
-                onPress={setSelectedActivity}
+                onPress={(e) => openActivity(e)}
+                onEdit={(e) => openActivity(e, true)}
               />
             ))}
           </div>
@@ -306,9 +325,10 @@ function Dashboard() {
       onClose={() => setProfileOpen(false)}
       email={userEmail}
       avatarLetter={avatarLetter}
+      avatarUrl={avatarUrl}
     />
-    {user && <FoodDetailSheet entry={selectedFood} date={date} today={today} userId={user.id} onClose={() => setSelectedFood(null)} />}
-    {user && <ActivityDetailSheet entry={selectedActivity} date={date} today={today} userId={user.id} onClose={() => setSelectedActivity(null)} />}
+    {user && <FoodDetailSheet entry={selectedFood} date={date} today={today} userId={user.id} initialEditing={openInEdit} onClose={() => setSelectedFood(null)} />}
+    {user && <ActivityDetailSheet entry={selectedActivity} date={date} today={today} userId={user.id} initialEditing={openInEdit} onClose={() => setSelectedActivity(null)} />}
     </>
   )
 }

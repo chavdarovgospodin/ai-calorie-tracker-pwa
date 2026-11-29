@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { createClient } from '@/lib/supabase/client'
 import type { FoodAnalysis, FavoriteFood } from '@/lib/types'
 import { useLocale } from '@/lib/locale-context'
+import { invalidateDayData } from '@/lib/query-keys'
 
 type AnalysisPhase = 'idle' | 'analyzing' | 'done' | 'error'
 
@@ -304,8 +305,14 @@ function AddFood() {
 
   async function handleManualSave() {
     if (!manualName.trim()) { toast.error(t.pleaseEnterFoodName); return }
-    const calories = parseInt(manualCalories, 10)
-    if (!manualCalories || isNaN(calories) || calories <= 0) { toast.error(t.pleaseEnterCalories); return }
+    const caloriesRaw = parseFloat(manualCalories)
+    if (!manualCalories || isNaN(caloriesRaw)) { toast.error(t.pleaseEnterCalories); return }
+    if (caloriesRaw < 0) { toast.error(t.noNegativeValues); return }
+    const calories = Math.round(caloriesRaw)
+    if (calories <= 0) { toast.error(t.caloriesMustBePositive); return }
+    const macros = [manualProtein, manualCarbs, manualFat].map((v) => (v ? parseFloat(v) : null))
+    if (macros.some((v) => v !== null && (isNaN(v) || v < 0))) { toast.error(t.noNegativeValues); return }
+    const [protein, carbs, fat] = macros
     if (!user) return
     setManualSaving(true)
     const { error } = await supabase.from('food_entries').insert({
@@ -313,9 +320,9 @@ function AddFood() {
       date,
       name: manualName.trim(),
       calories,
-      protein: manualProtein ? parseFloat(manualProtein) : null,
-      carbs: manualCarbs ? parseFloat(manualCarbs) : null,
-      fat: manualFat ? parseFloat(manualFat) : null,
+      protein,
+      carbs,
+      fat,
       fiber: null,
       quantity: quantity || null,
       notes: notes || null,
@@ -324,7 +331,7 @@ function AddFood() {
     if (error) {
       toast.error(t.failedToSave)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['food_entries'] })
+      invalidateDayData(queryClient, 'food_entries', date)
       toast.success(t.foodLogged)
       router.push(`/?date=${date}`)
     }
@@ -360,7 +367,7 @@ function AddFood() {
       .update({ use_count: fav.use_count + 1 })
       .eq('id', fav.id)
 
-    queryClient.invalidateQueries({ queryKey: ['food_entries'] })
+    invalidateDayData(queryClient, 'food_entries', date)
     queryClient.invalidateQueries({ queryKey: ['favorite_foods', user.id] })
     toast.success(`${fav.name} ${t.foodLogged}`)
     router.push(`/?date=${date}`)
@@ -397,7 +404,7 @@ function AddFood() {
     if (error) {
       toast.error(t.failedToSave + ': ' + error.message)
     } else {
-      queryClient.invalidateQueries({ queryKey: ['food_entries'] })
+      invalidateDayData(queryClient, 'food_entries', date)
       toast.success(t.foodLogged)
       router.push(`/?date=${date}`)
     }
@@ -540,6 +547,8 @@ function AddFood() {
               <input
                 type="number"
                 inputMode="numeric"
+                min={0}
+                step={1}
                 value={manualCalories}
                 onChange={(e) => setManualCalories(e.target.value)}
                 placeholder="0"
@@ -570,7 +579,7 @@ function AddFood() {
                 <div>
                   <label className="block text-xs text-[#64748B] mb-1.5">{t.protein}</label>
                   <div className="relative">
-                    <input type="number" inputMode="decimal" value={manualProtein} onChange={(e) => setManualProtein(e.target.value)} placeholder="0"
+                    <input type="number" inputMode="decimal" min={0} step={0.1} value={manualProtein} onChange={(e) => setManualProtein(e.target.value)} placeholder="0"
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7" />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-indigo-400">г</span>
                   </div>
@@ -578,7 +587,7 @@ function AddFood() {
                 <div>
                   <label className="block text-xs text-[#64748B] mb-1.5">{t.carbs}</label>
                   <div className="relative">
-                    <input type="number" inputMode="decimal" value={manualCarbs} onChange={(e) => setManualCarbs(e.target.value)} placeholder="0"
+                    <input type="number" inputMode="decimal" min={0} step={0.1} value={manualCarbs} onChange={(e) => setManualCarbs(e.target.value)} placeholder="0"
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7" />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-emerald-400">г</span>
                   </div>
@@ -586,7 +595,7 @@ function AddFood() {
                 <div>
                   <label className="block text-xs text-[#64748B] mb-1.5">{t.fat}</label>
                   <div className="relative">
-                    <input type="number" inputMode="decimal" value={manualFat} onChange={(e) => setManualFat(e.target.value)} placeholder="0"
+                    <input type="number" inputMode="decimal" min={0} step={0.1} value={manualFat} onChange={(e) => setManualFat(e.target.value)} placeholder="0"
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7" />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-amber-400">г</span>
                   </div>
