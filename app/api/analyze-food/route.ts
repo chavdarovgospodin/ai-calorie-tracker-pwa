@@ -20,7 +20,7 @@ const FoodResultSchema = z.object({
     .nullable(),
 });
 
-export const maxDuration = 30
+export const maxDuration = 30;
 
 // App Router route handlers have no `bodyParser` config knob (that was a Pages Router API).
 // Large payloads are kept out by client-side image resize plus this hard cap on the base64 string.
@@ -55,7 +55,13 @@ export async function POST(request: Request) {
 
     // 2. Input validation
     const body = await request.json();
-    const { text, imageBase64, description, mimeType: rawMimeType, locale } = body;
+    const {
+      text,
+      imageBase64,
+      description,
+      mimeType: rawMimeType,
+      locale,
+    } = body;
     const respondIn = locale === 'bg' ? 'Bulgarian' : 'English';
     const mimeType =
       typeof rawMimeType === 'string' && rawMimeType.startsWith('image/')
@@ -85,7 +91,7 @@ export async function POST(request: Request) {
 
     // 3. Gemini single-call validate + analyze
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
 
     const textPrompt = `You are a food analyzer for a calorie tracking app. Your job is to:
 1. Determine if the input describes food, a meal, a drink, or ingredients
@@ -212,7 +218,10 @@ Return ONLY valid JSON, no markdown:
 
     const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      console.error('No JSON object found in Gemini response:', responseText.slice(0, 200));
+      console.error(
+        'No JSON object found in Gemini response:',
+        responseText.slice(0, 200),
+      );
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },
@@ -224,7 +233,12 @@ Return ONLY valid JSON, no markdown:
     try {
       parsed = FoodResultSchema.parse(JSON.parse(jsonStr));
     } catch (parseError) {
-      console.error('JSON parse/validation error:', parseError, 'Raw:', jsonStr.slice(0, 200));
+      console.error(
+        'JSON parse/validation error:',
+        parseError,
+        'Raw:',
+        jsonStr.slice(0, 200),
+      );
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },

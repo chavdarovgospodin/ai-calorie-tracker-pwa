@@ -70,7 +70,7 @@ export async function POST(request: Request) {
 
     // 3. Gemini single-call validate + analyze
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-    const model = genAI.getGenerativeModel({ model: 'gemini-2.5-flash' });
+    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
 
     const prompt = `You are a physical activity analyzer for a calorie tracking app. Your job is to:
 1. Determine if the input describes a physical activity that can have calories burned estimated
@@ -129,7 +129,10 @@ Return ONLY valid JSON, no markdown:
 
     const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
-      console.error('No JSON object found in Gemini response:', responseText.slice(0, 200));
+      console.error(
+        'No JSON object found in Gemini response:',
+        responseText.slice(0, 200),
+      );
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },
@@ -141,7 +144,12 @@ Return ONLY valid JSON, no markdown:
     try {
       parsed = ActivityResultSchema.parse(JSON.parse(jsonStr));
     } catch (parseError) {
-      console.error('JSON parse/validation error:', parseError, 'Raw:', jsonStr.slice(0, 200));
+      console.error(
+        'JSON parse/validation error:',
+        parseError,
+        'Raw:',
+        jsonStr.slice(0, 200),
+      );
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },
