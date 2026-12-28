@@ -1,8 +1,10 @@
 import type { NextConfig } from 'next';
-const withPWA = require('@ducanh2912/next-pwa').default({
+import withPWAInit from '@ducanh2912/next-pwa';
+
+const withPWA = withPWAInit({
   dest: 'public',
   register: true,
-  skipWaiting: true,
+  // skipWaiting / clientsClaim are on by default (workboxOptions) in next-pwa v10.
   disable: process.env.NODE_ENV === 'development',
 });
 
@@ -11,4 +13,4 @@ const nextConfig: NextConfig = {
   images: { remotePatterns: [{ protocol: 'https', hostname: '**' }] },
 };
 
-module.exports = withPWA(nextConfig);
+export default withPWA(nextConfig);
