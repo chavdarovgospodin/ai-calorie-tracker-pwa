@@ -1,5 +1,7 @@
 'use client';
 
+import { useLocale } from '@/lib/locale-context';
+
 interface MacroBarProps {
   label: string;
   current: number;
@@ -13,6 +15,7 @@ export default function MacroBar({
   target,
   color,
 }: MacroBarProps) {
+  const { t } = useLocale();
   const percentage = target > 0 ? Math.min((current / target) * 100, 100) : 0;
 
   return (
@@ -27,7 +30,8 @@ export default function MacroBar({
           {Math.round(current)}
         </span>
         <span className="text-xs text-[#64748B] ml-1">
-          / {Math.round(target)}g
+          / {Math.round(target)}
+          {t.gramUnit}
         </span>
       </div>
       <div className="h-1.5 rounded-full bg-[#1E1E2E]">

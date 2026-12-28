@@ -69,6 +69,11 @@ export default function FoodCard({
               F {Math.round(entry.fat)}g
             </span>
           )}
+          {entry.fiber !== null && entry.fiber > 0 && (
+            <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md border border-rose-500/30 text-rose-400">
+              Fb {Math.round(entry.fiber)}g
+            </span>
+          )}
         </div>
       </div>
 

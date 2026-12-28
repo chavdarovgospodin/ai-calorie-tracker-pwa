@@ -17,6 +17,7 @@ import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import type { FoodAnalysis, FavoriteFood } from '@/lib/types';
+import { useUser } from '@/lib/queries';
 import { useLocale } from '@/lib/locale-context';
 import { invalidateDayData } from '@/lib/query-keys';
 
@@ -176,6 +177,7 @@ function AddFood() {
   const [manualProtein, setManualProtein] = useState('');
   const [manualCarbs, setManualCarbs] = useState('');
   const [manualFat, setManualFat] = useState('');
+  const [manualFiber, setManualFiber] = useState('');
   const [manualMacrosOpen, setManualMacrosOpen] = useState(false);
   const [manualSaving, setManualSaving] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -183,26 +185,18 @@ function AddFood() {
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const { data: user } = useUser();
 
   const { data: favorites = [] } = useQuery<FavoriteFood[]>({
     queryKey: ['favorite_foods', user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('favorite_foods')
         .select('*')
         .eq('user_id', user!.id)
         .order('use_count', { ascending: false })
         .limit(10);
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!user,
@@ -252,6 +246,11 @@ function AddFood() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+      if (res.status === 429) {
+        setPhase('error');
+        setValidationError(t.aiRateLimited);
+        return;
+      }
       if (!res.ok) throw new Error('Analysis failed');
       const data = await res.json();
 
@@ -327,18 +326,16 @@ function AddFood() {
           toast.success(t.favoriteUpdated);
         }
       } else {
-        const { error } = await supabase
-          .from('favorite_foods')
-          .insert({
-            user_id: user.id,
-            name: result.name,
-            calories: result.calories,
-            protein: result.protein,
-            carbs: result.carbs,
-            fat: result.fat,
-            fiber: result.fiber,
-            use_count: 1,
-          });
+        const { error } = await supabase.from('favorite_foods').insert({
+          user_id: user.id,
+          name: result.name,
+          calories: result.calories,
+          protein: result.protein,
+          carbs: result.carbs,
+          fat: result.fat,
+          fiber: result.fiber,
+          use_count: 1,
+        });
         if (error) {
           toast.error(t.failedToSaveFavorite);
         } else {
@@ -373,14 +370,14 @@ function AddFood() {
       toast.error(t.caloriesMustBePositive);
       return;
     }
-    const macros = [manualProtein, manualCarbs, manualFat].map((v) =>
-      v ? parseFloat(v) : null,
+    const macros = [manualProtein, manualCarbs, manualFat, manualFiber].map(
+      (v) => (v ? parseFloat(v) : null),
     );
     if (macros.some((v) => v !== null && (isNaN(v) || v < 0))) {
       toast.error(t.noNegativeValues);
       return;
     }
-    const [protein, carbs, fat] = macros;
+    const [protein, carbs, fat, fiber] = macros;
     if (!user) return;
     setManualSaving(true);
     const { error } = await supabase.from('food_entries').insert({
@@ -391,7 +388,7 @@ function AddFood() {
       protein,
       carbs,
       fat,
-      fiber: null,
+      fiber,
       quantity: quantity || null,
       notes: notes || null,
       ai_confidence: null,
@@ -632,34 +629,20 @@ function AddFood() {
               className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5">
-                {t.kcal}
-              </label>
-              <input
-                type="number"
-                inputMode="numeric"
-                min={0}
-                step={1}
-                value={manualCalories}
-                onChange={(e) => setManualCalories(e.target.value)}
-                placeholder="0"
-                className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5">
-                {t.quantity}
-              </label>
-              <input
-                type="text"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                placeholder={t.quantityPlaceholder}
-                className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
-              />
-            </div>
+          <div>
+            <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5">
+              {t.kcal}
+            </label>
+            <input
+              type="number"
+              inputMode="numeric"
+              min={0}
+              step={1}
+              value={manualCalories}
+              onChange={(e) => setManualCalories(e.target.value)}
+              placeholder="0"
+              className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
+            />
           </div>
           <div className="bg-[#111118] border border-[#1E1E2E] rounded-xl overflow-hidden">
             <button
@@ -675,7 +658,7 @@ function AddFood() {
               />
             </button>
             {manualMacrosOpen && (
-              <div className="grid grid-cols-3 gap-3 px-4 pb-4 border-t border-[#1E1E2E] pt-3">
+              <div className="grid grid-cols-2 gap-3 px-4 pb-4 border-t border-[#1E1E2E] pt-3">
                 <div>
                   <label className="block text-xs text-[#64748B] mb-1.5">
                     {t.protein}
@@ -692,7 +675,7 @@ function AddFood() {
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7"
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-indigo-400">
-                      г
+                      {t.gramUnit}
                     </span>
                   </div>
                 </div>
@@ -712,7 +695,7 @@ function AddFood() {
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7"
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-emerald-400">
-                      г
+                      {t.gramUnit}
                     </span>
                   </div>
                 </div>
@@ -732,7 +715,27 @@ function AddFood() {
                       className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7"
                     />
                     <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-amber-400">
-                      г
+                      {t.gramUnit}
+                    </span>
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs text-[#64748B] mb-1.5">
+                    {t.fiber}
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="number"
+                      inputMode="decimal"
+                      min={0}
+                      step={0.1}
+                      value={manualFiber}
+                      onChange={(e) => setManualFiber(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-[#F8FAFC] placeholder-[#64748B] outline-none text-sm pr-7"
+                    />
+                    <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-rose-400">
+                      {t.gramUnit}
                     </span>
                   </div>
                 </div>
@@ -887,20 +890,33 @@ function AddFood() {
           <div className="grid grid-cols-3 gap-2">
             <div className="bg-[#0A0A0F] rounded-xl p-3 text-center">
               <p className="text-xs text-[#64748B] mb-1">{t.protein}</p>
-              <p className="font-bold text-indigo-400">{result.protein}g</p>
+              <p className="font-bold text-indigo-400">
+                {result.protein}
+                {t.gramUnit}
+              </p>
             </div>
             <div className="bg-[#0A0A0F] rounded-xl p-3 text-center">
               <p className="text-xs text-[#64748B] mb-1">{t.carbs}</p>
-              <p className="font-bold text-emerald-400">{result.carbs}g</p>
+              <p className="font-bold text-emerald-400">
+                {result.carbs}
+                {t.gramUnit}
+              </p>
             </div>
             <div className="bg-[#0A0A0F] rounded-xl p-3 text-center">
               <p className="text-xs text-[#64748B] mb-1">{t.fat}</p>
-              <p className="font-bold text-amber-400">{result.fat}g</p>
+              <p className="font-bold text-amber-400">
+                {result.fat}
+                {t.gramUnit}
+              </p>
             </div>
           </div>
           {result.fiber > 0 && (
             <p className="text-xs text-[#64748B] mt-2 text-center">
-              {t.fiber}: {result.fiber}g
+              {t.fiber}:{' '}
+              <span className="font-semibold text-rose-400">
+                {result.fiber}
+                {t.gramUnit}
+              </span>
             </p>
           )}
           <div className="flex gap-2 mt-4">
