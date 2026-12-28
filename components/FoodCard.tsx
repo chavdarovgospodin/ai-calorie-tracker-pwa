@@ -1,42 +1,50 @@
-'use client'
+'use client';
 
-import { useState, useRef } from 'react'
-import { Trash2, Pencil } from 'lucide-react'
-import type { FoodEntry } from '@/lib/types'
-import { useLocale } from '@/lib/locale-context'
+import { useState, useRef } from 'react';
+import { Trash2, Pencil } from 'lucide-react';
+import type { FoodEntry } from '@/lib/types';
+import { useLocale } from '@/lib/locale-context';
 
 interface FoodCardProps {
-  entry: FoodEntry
-  onDelete: (id: string) => void
-  onPress: (entry: FoodEntry) => void
-  onEdit: (entry: FoodEntry) => void
+  entry: FoodEntry;
+  onDelete: (id: string) => void;
+  onPress: (entry: FoodEntry) => void;
+  onEdit: (entry: FoodEntry) => void;
 }
 
-export default function FoodCard({ entry, onDelete, onPress, onEdit }: FoodCardProps) {
-  const { t } = useLocale()
-  const [confirmDelete, setConfirmDelete] = useState(false)
-  const confirmRef = useRef(false)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+export default function FoodCard({
+  entry,
+  onDelete,
+  onPress,
+  onEdit,
+}: FoodCardProps) {
+  const { t } = useLocale();
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const confirmRef = useRef(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   function handleDelete(e: React.MouseEvent) {
-    e.stopPropagation()
+    e.stopPropagation();
     if (!confirmRef.current) {
-      confirmRef.current = true
-      setConfirmDelete(true)
+      confirmRef.current = true;
+      setConfirmDelete(true);
       timerRef.current = setTimeout(() => {
-        confirmRef.current = false
-        setConfirmDelete(false)
-      }, 3000)
-      return
+        confirmRef.current = false;
+        setConfirmDelete(false);
+      }, 3000);
+      return;
     }
-    if (timerRef.current) clearTimeout(timerRef.current)
-    confirmRef.current = false
-    setConfirmDelete(false)
-    onDelete(entry.id)
+    if (timerRef.current) clearTimeout(timerRef.current);
+    confirmRef.current = false;
+    setConfirmDelete(false);
+    onDelete(entry.id);
   }
 
   return (
-    <div onClick={() => onPress(entry)} className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer active:opacity-80 transition-opacity">
+    <div
+      onClick={() => onPress(entry)}
+      className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4 flex items-center justify-between gap-3 cursor-pointer active:opacity-80 transition-opacity"
+    >
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-[#F8FAFC] truncate">{entry.name}</p>
         {entry.quantity && (
@@ -65,10 +73,15 @@ export default function FoodCard({ entry, onDelete, onPress, onEdit }: FoodCardP
       </div>
 
       <div className="flex items-center gap-1 shrink-0">
-        <span className="text-xl font-bold tabular-nums text-[#F8FAFC] mr-1">{entry.calories}</span>
+        <span className="text-xl font-bold tabular-nums text-[#F8FAFC] mr-1">
+          {entry.calories}
+        </span>
         {!confirmDelete && (
           <button
-            onClick={(e) => { e.stopPropagation(); onEdit(entry) }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onEdit(entry);
+            }}
             title={t.edit}
             className="flex-shrink-0 rounded-xl px-2 py-1.5 text-[#64748B] hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors"
           >
@@ -88,5 +101,5 @@ export default function FoodCard({ entry, onDelete, onPress, onEdit }: FoodCardP
         </button>
       </div>
     </div>
-  )
+  );
 }

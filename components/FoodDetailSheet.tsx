@@ -296,7 +296,9 @@ export default function FoodDetailSheet({
         {editing ? (
           /* ---------- EDIT MODE ---------- */
           <div className="pt-1 pr-14">
-            <label className="block text-xs text-[#64748B] mb-1">{t.foodName}</label>
+            <label className="block text-xs text-[#64748B] mb-1">
+              {t.foodName}
+            </label>
             <input
               value={fName}
               onChange={(e) => setFName(e.target.value)}
@@ -304,7 +306,9 @@ export default function FoodDetailSheet({
             />
             <div className="grid grid-cols-2 gap-2 mb-3">
               <div>
-                <label className="block text-xs text-[#64748B] mb-1">{t.kcal}</label>
+                <label className="block text-xs text-[#64748B] mb-1">
+                  {t.kcal}
+                </label>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -316,7 +320,9 @@ export default function FoodDetailSheet({
                 />
               </div>
               <div>
-                <label className="block text-xs text-[#64748B] mb-1">{t.quantity}</label>
+                <label className="block text-xs text-[#64748B] mb-1">
+                  {t.quantity}
+                </label>
                 <input
                   value={fQuantity}
                   onChange={(e) => setFQuantity(e.target.value)}
@@ -334,7 +340,9 @@ export default function FoodDetailSheet({
                 ] as const
               ).map(([label, val, setter], i) => (
                 <div key={i}>
-                  <label className="block text-[10px] text-[#64748B] mb-1">{label}</label>
+                  <label className="block text-[10px] text-[#64748B] mb-1">
+                    {label}
+                  </label>
                   <input
                     type="number"
                     inputMode="decimal"
@@ -347,7 +355,9 @@ export default function FoodDetailSheet({
                 </div>
               ))}
             </div>
-            <label className="block text-xs text-[#64748B] mb-1">{t.notes}</label>
+            <label className="block text-xs text-[#64748B] mb-1">
+              {t.notes}
+            </label>
             <input
               value={fNotes}
               onChange={(e) => setFNotes(e.target.value)}
@@ -429,7 +439,9 @@ export default function FoodDetailSheet({
               {entry.quantity && (
                 <div className="flex justify-between py-2.5">
                   <span className="text-sm text-[#64748B]">{t.quantity}</span>
-                  <span className="text-sm text-[#F8FAFC]">{entry.quantity}</span>
+                  <span className="text-sm text-[#F8FAFC]">
+                    {entry.quantity}
+                  </span>
                 </div>
               )}
               <div className="flex justify-between py-2.5">

@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "tw-animate-css";
+@import 'tailwindcss';
+@import 'tw-animate-css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -15,12 +15,16 @@
 }
 
 :root {
-  --background: #0A0A0F;
-  --foreground: #F8FAFC;
+  --background: #0a0a0f;
+  --foreground: #f8fafc;
   --radius: 0.75rem;
 }
 
 @layer base {
-  * { @apply border-[#1E1E2E]; }
-  body { @apply bg-[#0A0A0F] text-[#F8FAFC] antialiased; }
+  * {
+    @apply border-[#1E1E2E];
+  }
+  body {
+    @apply bg-[#0A0A0F] text-[#F8FAFC] antialiased;
+  }
 }

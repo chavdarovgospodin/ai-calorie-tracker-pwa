@@ -1,31 +1,35 @@
-'use client'
+'use client';
 
-import { useState, useRef } from 'react'
-import { Droplets, ChevronDown, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import type { WaterEntry } from '@/lib/types'
-import { useLocale } from '@/lib/locale-context'
-import { invalidateDayData } from '@/lib/query-keys'
+import { useState, useRef } from 'react';
+import { Droplets, ChevronDown, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createClient } from '@/lib/supabase/client';
+import type { WaterEntry } from '@/lib/types';
+import { useLocale } from '@/lib/locale-context';
+import { invalidateDayData } from '@/lib/query-keys';
 
-const QUICK_ADD = [200, 250, 350, 500]
+const QUICK_ADD = [200, 250, 350, 500];
 
 interface WaterSectionProps {
-  date: string
-  userId: string
-  dailyGoal: number
+  date: string;
+  userId: string;
+  dailyGoal: number;
 }
 
-export default function WaterSection({ date, userId, dailyGoal }: WaterSectionProps) {
-  const { t } = useLocale()
-  const supabase = createClient()
-  const queryClient = useQueryClient()
-  const [expanded, setExpanded] = useState(false)
-  const [adding, setAdding] = useState(false)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
-  const confirmRef = useRef<string | null>(null)
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+export default function WaterSection({
+  date,
+  userId,
+  dailyGoal,
+}: WaterSectionProps) {
+  const { t } = useLocale();
+  const supabase = createClient();
+  const queryClient = useQueryClient();
+  const [expanded, setExpanded] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const confirmRef = useRef<string | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const { data: entries = [] } = useQuery<WaterEntry[]>({
     queryKey: ['water_entries', date, userId],
@@ -35,66 +39,73 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
         .select('*')
         .eq('user_id', userId)
         .eq('date', date)
-        .order('created_at', { ascending: true })
-      return data ?? []
+        .order('created_at', { ascending: true });
+      return data ?? [];
     },
     enabled: !!userId,
-  })
+  });
 
-  const totalMl = entries.reduce((sum, e) => sum + e.amount_ml, 0)
-  const pct = Math.min((totalMl / dailyGoal) * 100, 100)
-  const isGoalMet = totalMl >= dailyGoal
+  const totalMl = entries.reduce((sum, e) => sum + e.amount_ml, 0);
+  const pct = Math.min((totalMl / dailyGoal) * 100, 100);
+  const isGoalMet = totalMl >= dailyGoal;
 
   function formatAmount(ml: number) {
-    if (ml >= 1000) return `${(ml / 1000).toFixed(1).replace('.0', '')}${t.liters}`
-    return `${ml}${t.ml}`
+    if (ml >= 1000)
+      return `${(ml / 1000).toFixed(1).replace('.0', '')}${t.liters}`;
+    return `${ml}${t.ml}`;
   }
 
   function formatTime(isoString: string) {
-    const d = new Date(isoString)
-    return d.toLocaleTimeString(t.dateLocale, { hour: '2-digit', minute: '2-digit' })
+    const d = new Date(isoString);
+    return d.toLocaleTimeString(t.dateLocale, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
   }
 
   async function handleAdd(ml: number) {
-    if (adding) return
+    if (adding) return;
     if (ml <= 0 || ml > 5000) {
-      toast.error(t.invalidWaterAmount)
-      return
+      toast.error(t.invalidWaterAmount);
+      return;
     }
-    setAdding(true)
+    setAdding(true);
     const { error } = await supabase.from('water_entries').insert({
       user_id: userId,
       date,
       amount_ml: ml,
-    })
-    setAdding(false)
+    });
+    setAdding(false);
     if (error) {
-      toast.error(t.failedToLogWater)
+      toast.error(t.failedToLogWater);
     } else {
-      invalidateDayData(queryClient, 'water_entries', date)
-      toast.success(t.waterLogged)
+      invalidateDayData(queryClient, 'water_entries', date);
+      toast.success(t.waterLogged);
     }
   }
 
   async function handleDelete(id: string) {
     if (confirmRef.current !== id) {
-      confirmRef.current = id
-      setDeletingId(id)
+      confirmRef.current = id;
+      setDeletingId(id);
       timerRef.current = setTimeout(() => {
-        confirmRef.current = null
-        setDeletingId(null)
-      }, 3000)
-      return
+        confirmRef.current = null;
+        setDeletingId(null);
+      }, 3000);
+      return;
     }
-    if (timerRef.current) clearTimeout(timerRef.current)
-    confirmRef.current = null
-    setDeletingId(null)
-    const { error } = await supabase.from('water_entries').delete().eq('id', id)
+    if (timerRef.current) clearTimeout(timerRef.current);
+    confirmRef.current = null;
+    setDeletingId(null);
+    const { error } = await supabase
+      .from('water_entries')
+      .delete()
+      .eq('id', id);
     if (error) {
-      toast.error(t.failedToDeleteWater)
+      toast.error(t.failedToDeleteWater);
     } else {
-      invalidateDayData(queryClient, 'water_entries', date)
-      toast.success(t.waterDeleted)
+      invalidateDayData(queryClient, 'water_entries', date);
+      toast.success(t.waterDeleted);
     }
   }
 
@@ -103,7 +114,10 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
       {/* Header */}
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
-          <Droplets size={18} className={isGoalMet ? 'text-cyan-400' : 'text-cyan-500'} />
+          <Droplets
+            size={18}
+            className={isGoalMet ? 'text-cyan-400' : 'text-cyan-500'}
+          />
           <h2 className="text-base font-semibold text-[#F8FAFC]">{t.water}</h2>
         </div>
         {/* Amount + expand toggle */}
@@ -113,7 +127,10 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
         >
           <span className="text-cyan-400 font-medium">
             {formatAmount(totalMl)}
-            <span className="text-[#64748B] font-normal"> / {formatAmount(dailyGoal)}</span>
+            <span className="text-[#64748B] font-normal">
+              {' '}
+              / {formatAmount(dailyGoal)}
+            </span>
           </span>
           <ChevronDown
             size={14}
@@ -140,7 +157,8 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
             disabled={adding}
             className="flex-1 py-2 rounded-xl text-xs font-semibold text-cyan-400 bg-cyan-600/10 hover:bg-cyan-600/20 border border-cyan-600/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            +{ml}{t.ml}
+            +{ml}
+            {t.ml}
           </button>
         ))}
       </div>
@@ -153,8 +171,12 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
               key={entry.id}
               className="flex items-center justify-between bg-[#111118] border border-[#1E1E2E] rounded-xl px-3 py-2"
             >
-              <span className="text-xs text-[#64748B]">{formatTime(entry.created_at)}</span>
-              <span className="text-sm font-medium text-[#F8FAFC]">{formatAmount(entry.amount_ml)}</span>
+              <span className="text-xs text-[#64748B]">
+                {formatTime(entry.created_at)}
+              </span>
+              <span className="text-sm font-medium text-[#F8FAFC]">
+                {formatAmount(entry.amount_ml)}
+              </span>
               <button
                 onClick={() => handleDelete(entry.id)}
                 className={`text-xs font-semibold rounded-lg px-2 py-1 transition-colors ${
@@ -173,9 +195,11 @@ export default function WaterSection({ date, userId, dailyGoal }: WaterSectionPr
       {/* Empty state when expanded */}
       {expanded && entries.length === 0 && (
         <div className="mt-3 border-t border-[#1E1E2E] pt-3">
-          <p className="text-xs text-[#64748B] text-center">{t.noWaterLogged}</p>
+          <p className="text-xs text-[#64748B] text-center">
+            {t.noWaterLogged}
+          </p>
         </div>
       )}
     </div>
-  )
+  );
 }

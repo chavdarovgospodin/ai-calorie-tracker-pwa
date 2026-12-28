@@ -1,56 +1,59 @@
-'use client'
+'use client';
 
-import { useEffect, useRef } from 'react'
-import { useRouter } from 'next/navigation'
-import { Settings, History, LogOut } from 'lucide-react'
-import { useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import { useLocale } from '@/lib/locale-context'
+import { useEffect, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { Settings, History, LogOut } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { createClient } from '@/lib/supabase/client';
+import { useLocale } from '@/lib/locale-context';
 
 interface ProfileSheetProps {
-  open: boolean
-  onClose: () => void
-  email: string
-  avatarLetter: string
-  avatarUrl?: string | null
+  open: boolean;
+  onClose: () => void;
+  email: string;
+  avatarLetter: string;
+  avatarUrl?: string | null;
 }
 
-export default function ProfileSheet({ open, onClose, email, avatarLetter, avatarUrl }: ProfileSheetProps) {
-  const { t } = useLocale()
-  const router = useRouter()
-  const queryClient = useQueryClient()
-  const containerRef = useRef<HTMLDivElement>(null)
+export default function ProfileSheet({
+  open,
+  onClose,
+  email,
+  avatarLetter,
+  avatarUrl,
+}: ProfileSheetProps) {
+  const { t } = useLocale();
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     function handleKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') onClose();
     }
-    if (open) document.addEventListener('keydown', handleKey)
-    return () => document.removeEventListener('keydown', handleKey)
-  }, [open, onClose])
+    if (open) document.addEventListener('keydown', handleKey);
+    return () => document.removeEventListener('keydown', handleKey);
+  }, [open, onClose]);
 
   async function handleLogout() {
-    const supabase = createClient()
-    await supabase.auth.signOut()
-    queryClient.clear()
-    onClose()
-    router.push('/login')
+    const supabase = createClient();
+    await supabase.auth.signOut();
+    queryClient.clear();
+    onClose();
+    router.push('/login');
   }
 
   function navigate(path: string) {
-    onClose()
-    router.push(path)
+    onClose();
+    router.push(path);
   }
 
-  if (!open) return null
+  if (!open) return null;
 
   return (
     <>
       {/* Backdrop */}
-      <div
-        className="fixed inset-0 z-40 bg-black/50"
-        onClick={onClose}
-      />
+      <div className="fixed inset-0 z-40 bg-black/50" onClick={onClose} />
 
       {/* Dropdown */}
       <div
@@ -62,7 +65,11 @@ export default function ProfileSheet({ open, onClose, email, avatarLetter, avata
           <div className="w-10 h-10 rounded-full bg-indigo-600 flex items-center justify-center text-base font-bold text-white flex-shrink-0 overflow-hidden">
             {avatarUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+              <img
+                src={avatarUrl}
+                alt=""
+                className="w-full h-full object-cover"
+              />
             ) : (
               avatarLetter
             )}
@@ -82,14 +89,18 @@ export default function ProfileSheet({ open, onClose, email, avatarLetter, avata
             className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#1A1A24] transition-colors text-left"
           >
             <Settings size={16} className="text-[#64748B]" />
-            <span className="text-[#F8FAFC] text-sm font-medium">{t.settings}</span>
+            <span className="text-[#F8FAFC] text-sm font-medium">
+              {t.settings}
+            </span>
           </button>
           <button
             onClick={() => navigate('/history')}
             className="w-full flex items-center gap-3 px-4 py-2.5 hover:bg-[#1A1A24] transition-colors text-left"
           >
             <History size={16} className="text-[#64748B]" />
-            <span className="text-[#F8FAFC] text-sm font-medium">{t.history}</span>
+            <span className="text-[#F8FAFC] text-sm font-medium">
+              {t.history}
+            </span>
           </button>
         </div>
 
@@ -104,5 +115,5 @@ export default function ProfileSheet({ open, onClose, email, avatarLetter, avata
         </div>
       </div>
     </>
-  )
+  );
 }

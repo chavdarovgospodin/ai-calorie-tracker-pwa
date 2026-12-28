@@ -118,7 +118,10 @@ export default function SettingsPage() {
     }
     setSaving(true);
 
-    if (!user) { setSaving(false); return; }
+    if (!user) {
+      setSaving(false);
+      return;
+    }
 
     const profileFields: ProfileFields = {
       age,
@@ -413,7 +416,14 @@ export default function SettingsPage() {
 
         <button
           onClick={handleSave}
-          disabled={saving || !hasChanges || age === undefined || weight === undefined || height === undefined || waterGoal === undefined}
+          disabled={
+            saving ||
+            !hasChanges ||
+            age === undefined ||
+            weight === undefined ||
+            height === undefined ||
+            waterGoal === undefined
+          }
           className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-5 py-2.5 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? (

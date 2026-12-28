@@ -1,4 +1,4 @@
-import type { QueryClient } from '@tanstack/react-query'
+import type { QueryClient } from '@tanstack/react-query';
 
 /**
  * A day's food / activity / water entry was added or removed. React Query
@@ -19,8 +19,8 @@ export function invalidateDayData(
   kind: 'food_entries' | 'activity_entries' | 'water_entries',
   date: string,
 ) {
-  queryClient.invalidateQueries({ queryKey: [kind, date] })
-  queryClient.invalidateQueries({ queryKey: ['history'] })
-  queryClient.invalidateQueries({ queryKey: ['earliest_date'] })
-  queryClient.invalidateQueries({ queryKey: ['earliest_month'] })
+  queryClient.invalidateQueries({ queryKey: [kind, date] });
+  queryClient.invalidateQueries({ queryKey: ['history'] });
+  queryClient.invalidateQueries({ queryKey: ['earliest_date'] });
+  queryClient.invalidateQueries({ queryKey: ['earliest_month'] });
 }
