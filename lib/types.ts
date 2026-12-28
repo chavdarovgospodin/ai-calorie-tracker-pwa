@@ -16,6 +16,8 @@ export interface UserProfile {
   daily_water_goal: number;
   locale: 'en' | 'bg';
   avatar_url: string | null;
+  goal_weight: number | null;
+  calorie_target_mode: 'auto' | 'manual';
   onboarding_completed: boolean;
   created_at: string;
   updated_at: string;
@@ -114,4 +116,17 @@ export interface DailyStats {
   totalFiber: number;
   totalBurned: number;
   netCalories: number;
+}
+
+export interface WeightEntry {
+  id: string;
+  user_id: string;
+  date: string;
+  weight: number;
+  created_at: string;
+}
+
+export interface CalorieTargetHistoryEntry {
+  effective_date: string;
+  daily_calorie_target: number;
 }

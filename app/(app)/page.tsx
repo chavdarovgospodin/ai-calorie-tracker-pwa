@@ -9,6 +9,9 @@ import { createClient } from '@/lib/supabase/client';
 import { saveLastUser } from '@/lib/lastUser';
 import CalorieRing from '@/components/CalorieRing';
 import MacroBar from '@/components/MacroBar';
+import FiberBar from '@/components/FiberBar';
+import { getFiberTarget, getMacroTargets } from '@/lib/calculations';
+import { targetForDate, useCalorieTargets } from '@/lib/targets';
 import FoodCard from '@/components/FoodCard';
 import ActivityCard from '@/components/ActivityCard';
 import DateNav from '@/components/DateNav';
@@ -16,7 +19,8 @@ import ProfileSheet from '@/components/ProfileSheet';
 import WaterSection from '@/components/WaterSection';
 import FoodDetailSheet from '@/components/FoodDetailSheet';
 import ActivityDetailSheet from '@/components/ActivityDetailSheet';
-import type { FoodEntry, ActivityEntry, UserProfile } from '@/lib/types';
+import type { FoodEntry, ActivityEntry } from '@/lib/types';
+import { useProfile, useUser } from '@/lib/queries';
 import { useLocale } from '@/lib/locale-context';
 import { invalidateDayData } from '@/lib/query-keys';
 
@@ -55,10 +59,14 @@ function Dashboard() {
     setSelectedActivity(entry);
   }
 
-  useEffect(() => {
-    const param = searchParams.get('date');
-    if (param && param !== date) setDate(param);
-  }, [searchParams]);
+  // Follow ?date= changes (e.g. History → day) by adjusting state during render,
+  // not in an effect (https://react.dev/learn/you-might-not-need-an-effect).
+  const dateParam = searchParams.get('date');
+  const [prevDateParam, setPrevDateParam] = useState(dateParam);
+  if (dateParam !== prevDateParam) {
+    setPrevDateParam(dateParam);
+    if (dateParam) setDate(dateParam);
+  }
 
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
@@ -74,42 +82,23 @@ function Dashboard() {
     }
   }, []);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const { data: user } = useUser();
 
-  const { data: profile } = useQuery<UserProfile | null>({
-    queryKey: ['profile', user?.id],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('user_id', user!.id)
-        .single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profile } = useProfile();
+  const { data: calorieTargets } = useCalorieTargets();
 
   const { data: foodEntries = [], isLoading: foodLoading } = useQuery<
     FoodEntry[]
   >({
     queryKey: ['food_entries', date, user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('food_entries')
         .select('*')
         .eq('user_id', user!.id)
         .eq('date', date)
         .order('created_at', { ascending: true });
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!user,
@@ -120,12 +109,13 @@ function Dashboard() {
   >({
     queryKey: ['activity_entries', date, user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('activity_entries')
         .select('*')
         .eq('user_id', user!.id)
         .eq('date', date)
         .order('created_at', { ascending: true });
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!user,
@@ -157,6 +147,9 @@ function Dashboard() {
           .limit(1)
           .maybeSingle(),
       ]);
+      for (const res of [foodRes, activityRes, waterRes]) {
+        if (res.error) throw res.error;
+      }
       const dates = [
         foodRes.data?.date,
         activityRes.data?.date,
@@ -199,16 +192,34 @@ function Dashboard() {
   );
   const totalCarbs = foodEntries.reduce((sum, e) => sum + (e.carbs ?? 0), 0);
   const totalFat = foodEntries.reduce((sum, e) => sum + (e.fat ?? 0), 0);
+  const totalFiber = foodEntries.reduce((sum, e) => sum + (e.fiber ?? 0), 0);
   const totalBurned = activityEntries.reduce(
     (sum, e) => sum + e.calories_burned,
     0,
   );
 
-  const baseTarget = profile?.daily_calorie_target ?? 2000;
+  // Target in effect on the selected day (history), not today's target.
+  const baseTarget = targetForDate(
+    calorieTargets,
+    date,
+    profile?.daily_calorie_target ?? 2000,
+  );
   const target = baseTarget + totalBurned;
-  const proteinTarget = Math.round((target * 0.25) / 4);
-  const carbsTarget = Math.round((target * 0.45) / 4);
-  const fatTarget = Math.round((target * 0.3) / 9);
+  const macroTargets = profile
+    ? getMacroTargets({
+        baseCalories: baseTarget,
+        burnedCalories: totalBurned,
+        weight: profile.weight,
+        height: profile.height,
+        age: profile.age,
+        gender: profile.gender,
+        goal: profile.goal,
+      })
+    : { protein: 0, carbs: 0, fat: 0 };
+  const proteinTarget = macroTargets.protein;
+  const carbsTarget = macroTargets.carbs;
+  const fatTarget = macroTargets.fat;
+  const fiberTarget = getFiberTarget(baseTarget);
 
   const userEmail = user?.email ?? '';
   const avatarLetter = userEmail ? userEmail[0].toUpperCase() : '?';
@@ -255,7 +266,7 @@ function Dashboard() {
         </div>
 
         {/* Macro Bars */}
-        <div className="grid grid-cols-3 gap-3 mb-6">
+        <div className="grid grid-cols-3 gap-3 mb-3">
           {isLoading ? (
             <>
               <div className="h-20 rounded-2xl bg-[#111118] animate-pulse" />
@@ -283,6 +294,15 @@ function Dashboard() {
                 color="bg-amber-500"
               />
             </>
+          )}
+        </div>
+
+        {/* Fiber — secondary, full-width */}
+        <div className="mb-6">
+          {isLoading ? (
+            <div className="h-11 rounded-2xl bg-[#111118] animate-pulse" />
+          ) : (
+            <FiberBar current={totalFiber} target={fiberTarget} />
           )}
         </div>
 
@@ -412,6 +432,7 @@ function Dashboard() {
       />
       {user && (
         <FoodDetailSheet
+          key={`food-${selectedFood?.id ?? 'none'}`}
           entry={selectedFood}
           date={date}
           today={today}
@@ -422,6 +443,7 @@ function Dashboard() {
       )}
       {user && (
         <ActivityDetailSheet
+          key={`activity-${selectedActivity?.id ?? 'none'}`}
           entry={selectedActivity}
           date={date}
           today={today}

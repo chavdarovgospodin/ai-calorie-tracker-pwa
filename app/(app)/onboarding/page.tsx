@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import OnboardingSteps from '@/components/OnboardingSteps';
 import { createClient } from '@/lib/supabase/client';
 import { calculateFromProfile } from '@/lib/calculations';
+import { recordCalorieTarget } from '@/lib/targets';
 import type { UserProfile } from '@/lib/types';
 import { useLocale } from '@/lib/locale-context';
 
@@ -44,7 +45,20 @@ export default function OnboardingPage() {
     if (error) {
       toast.error(t.failedToSaveProfile + ': ' + error.message);
     } else {
-      // Mirror the flag into the JWT so middleware can skip the profile read.
+      // Seed the weight log and the target history with the onboarding values.
+      const today = new Date().toLocaleDateString('en-CA');
+      await Promise.all([
+        supabase
+          .from('weight_entries')
+          .upsert(
+            { user_id: user.id, date: today, weight: data.weight },
+            { onConflict: 'user_id,date' },
+          ),
+        recordCalorieTarget(supabase, user.id, daily_calorie_target).catch(
+          (e) => console.error('Failed to record calorie target:', e),
+        ),
+      ]);
+      // Mirror the flag into the JWT so the proxy can skip the profile read.
       await supabase.auth.updateUser({ data: { onboarding_completed: true } });
       toast.success(t.profileSaved);
       router.push('/');
