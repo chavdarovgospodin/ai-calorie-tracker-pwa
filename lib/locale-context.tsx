@@ -5,6 +5,7 @@ import {
   useContext,
   useState,
   useEffect,
+  useMemo,
   ReactNode,
 } from 'react';
 import { createClient } from '@/lib/supabase/client';
@@ -24,7 +25,7 @@ const LocaleContext = createContext<LocaleContextType>({
 
 export function LocaleProvider({ children }: { children: ReactNode }) {
   const [locale, setLocaleState] = useState<Locale>('en');
-  const supabase = createClient();
+  const supabase = useMemo(() => createClient(), []);
 
   // Keep <html lang> in sync with the active locale. The server renders lang="en"
   // (layout is a server component and the locale lives in the DB / this client state),
@@ -54,7 +55,7 @@ export function LocaleProvider({ children }: { children: ReactNode }) {
       }
     }
     loadLocale();
-  }, []);
+  }, [supabase]);
 
   async function setLocale(newLocale: Locale) {
     setLocaleState(newLocale);

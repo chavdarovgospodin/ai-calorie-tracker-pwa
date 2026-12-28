@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
 import type { ActivityAnalysis, FavoriteActivity } from '@/lib/types';
+import { useProfile, useUser } from '@/lib/queries';
 import { useLocale } from '@/lib/locale-context';
 import { invalidateDayData } from '@/lib/query-keys';
 
@@ -146,42 +147,22 @@ function AddActivity() {
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const { data: user } = useUser();
 
-  const { data: profileData } = useQuery({
-    queryKey: ['profile', user?.id],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('weight')
-        .eq('user_id', user!.id)
-        .single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profileData } = useProfile();
 
   const weightKg: number = profileData?.weight ?? 70;
 
   const { data: favorites = [] } = useQuery<FavoriteActivity[]>({
     queryKey: ['favorite_activities', user?.id],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('favorite_activities')
         .select('*')
         .eq('user_id', user!.id)
         .order('use_count', { ascending: false })
         .limit(10);
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!user,
@@ -232,15 +213,13 @@ function AddActivity() {
           toast.success(t.favoriteUpdated);
         }
       } else {
-        const { error } = await supabase
-          .from('favorite_activities')
-          .insert({
-            user_id: user.id,
-            name: result.activityName,
-            calories_burned: Math.round(result.caloriesBurned),
-            duration_minutes: favDuration,
-            use_count: 1,
-          });
+        const { error } = await supabase.from('favorite_activities').insert({
+          user_id: user.id,
+          name: result.activityName,
+          calories_burned: Math.round(result.caloriesBurned),
+          duration_minutes: favDuration,
+          use_count: 1,
+        });
         if (error) {
           toast.error(t.failedToSaveFavorite);
         } else {
@@ -358,6 +337,11 @@ function AddActivity() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: description, weightKg, locale }),
       });
+      if (res.status === 429) {
+        setPhase('error');
+        setValidationError(t.aiRateLimited);
+        return;
+      }
       if (!res.ok) throw new Error('Analysis failed');
       const data = await res.json();
 

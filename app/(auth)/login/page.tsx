@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/client';
-import { saveLastUser, getLastUser, hasLoggedInBefore } from '@/lib/lastUser';
+import { saveLastUser, useLastUser } from '@/lib/lastUser';
 import { toast } from 'sonner';
 
 export default function LoginPage() {
@@ -28,19 +28,12 @@ function LoginForm() {
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
   const [error, setError] = useState('');
-  const [lastUser, setLastUser] = useState<{
-    email: string;
-    provider: 'google' | 'email';
-  } | null>(null);
+  const { lastUser: storedLastUser, hasPreviousLogin } = useLastUser();
+  // "Use a different account" only hides the shortcut for this visit.
+  const [lastUserDismissed, setLastUserDismissed] = useState(false);
+  const lastUser = lastUserDismissed ? null : storedLastUser;
 
   const supabase = useMemo(() => createClient(), []);
-
-  const [hasPreviousLogin, setHasPreviousLogin] = useState(false);
-
-  useEffect(() => {
-    setLastUser(getLastUser());
-    setHasPreviousLogin(hasLoggedInBefore());
-  }, []);
 
   async function handleGoogleLogin() {
     setGoogleLoading(true);
@@ -142,7 +135,7 @@ function LoginForm() {
                 </div>
               </button>
               <button
-                onClick={() => setLastUser(null)}
+                onClick={() => setLastUserDismissed(true)}
                 className="w-full text-center text-xs text-[#64748B] hover:text-[#F8FAFC] mt-2 py-1 transition-colors"
               >
                 Use a different account

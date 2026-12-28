@@ -34,12 +34,13 @@ export default function WaterSection({
   const { data: entries = [] } = useQuery<WaterEntry[]>({
     queryKey: ['water_entries', date, userId],
     queryFn: async () => {
-      const { data } = await supabase
+      const { data, error } = await supabase
         .from('water_entries')
         .select('*')
         .eq('user_id', userId)
         .eq('date', date)
         .order('created_at', { ascending: true });
+      if (error) throw error;
       return data ?? [];
     },
     enabled: !!userId,

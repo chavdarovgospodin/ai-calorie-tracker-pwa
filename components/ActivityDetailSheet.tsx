@@ -32,13 +32,18 @@ export default function ActivityDetailSheet({
   const [saving, setSaving] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [showLogOptions, setShowLogOptions] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Remounted per entry (`key` in the parent), so initial state comes straight from props.
+  const [editing, setEditing] = useState(initialEditing && !!entry);
   const isPastDay = date < today;
 
-  const [fDescription, setFDescription] = useState('');
-  const [fCalories, setFCalories] = useState('');
-  const [fDuration, setFDuration] = useState('');
-  const [fNotes, setFNotes] = useState('');
+  const [fDescription, setFDescription] = useState(entry?.description ?? '');
+  const [fCalories, setFCalories] = useState(
+    entry ? String(entry.calories_burned) : '',
+  );
+  const [fDuration, setFDuration] = useState(
+    entry?.duration_minutes != null ? String(entry.duration_minutes) : '',
+  );
+  const [fNotes, setFNotes] = useState(entry?.notes ?? '');
 
   function fillEditFields(e: ActivityEntry) {
     setFDescription(e.description);
@@ -49,10 +54,6 @@ export default function ActivityDetailSheet({
 
   useEffect(() => {
     if (!entry) return;
-    if (initialEditing) {
-      fillEditFields(entry);
-      setEditing(true);
-    }
     supabase
       .from('favorite_activities')
       .select('id')
@@ -60,11 +61,6 @@ export default function ActivityDetailSheet({
       .ilike('name', entry.description)
       .maybeSingle()
       .then(({ data }) => setIsFavorite(!!data));
-    return () => {
-      setSaving(false);
-      setIsFavorite(false);
-      setEditing(false);
-    };
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function startEditing() {
