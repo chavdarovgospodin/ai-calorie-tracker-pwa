@@ -1,41 +1,20 @@
-'use client'
+'use client';
 
-import { useEffect, useMemo } from 'react'
-import { useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import BottomNav from '@/components/BottomNav'
-import { LocaleProvider } from '@/lib/locale-context'
+import { useEffect } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { profileQuery, userQuery } from '@/lib/queries';
+import BottomNav from '@/components/BottomNav';
+import { LocaleProvider } from '@/lib/locale-context';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const queryClient = useQueryClient()
-  const supabase = useMemo(() => createClient(), [])
+  const queryClient = useQueryClient();
 
+  // Warm the shared user + profile cache once for every (app) screen.
   useEffect(() => {
-    queryClient.prefetchQuery({
-      queryKey: ['user'],
-      staleTime: Infinity,
-      queryFn: async () => {
-        const { data: { user } } = await supabase.auth.getUser()
-        return user
-      },
-    }).then(() => {
-      const user = queryClient.getQueryData<{ id: string }>(['user'])
-      if (user?.id) {
-        queryClient.prefetchQuery({
-          queryKey: ['profile', user.id],
-          staleTime: Infinity,
-          queryFn: async () => {
-            const { data } = await supabase
-              .from('user_profiles')
-              .select('*')
-              .eq('user_id', user.id)
-              .single()
-            return data
-          },
-        })
-      }
-    })
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    queryClient.fetchQuery(userQuery).then((user) => {
+      if (user) queryClient.prefetchQuery(profileQuery(user.id));
+    });
+  }, [queryClient]);
 
   return (
     <LocaleProvider>
@@ -46,5 +25,5 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
         <BottomNav />
       </div>
     </LocaleProvider>
-  )
+  );
 }

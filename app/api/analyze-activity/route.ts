@@ -1,8 +1,8 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
+import { generateJson } from '@/lib/ai/gemini';
+import { checkAndRecordAiRequest } from '@/lib/ai/rate-limit';
 
 const ActivityResultSchema = z.object({
   valid: z.boolean(),
@@ -21,26 +21,12 @@ const ActivityResultSchema = z.object({
     .nullable(),
 });
 
+export const maxDuration = 30;
+
 export async function POST(request: Request) {
   try {
     // 1. Auth check
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          },
-        },
-      },
-    );
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -68,9 +54,17 @@ export async function POST(request: Request) {
         ? Math.round(rawWeight)
         : 70;
 
-    // 3. Gemini single-call validate + analyze
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
+    // 3. Rate limit (after validation so malformed requests don't consume quota)
+    const { allowed } = await checkAndRecordAiRequest(
+      supabase,
+      user.id,
+      'analyze-activity',
+    );
+    if (!allowed) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
+
+    // 4. Gemini single-call validate + analyze
 
     const prompt = `You are a physical activity analyzer for a calorie tracking app. Your job is to:
 1. Determine if the input describes a physical activity that can have calories burned estimated
@@ -115,48 +109,19 @@ Return ONLY valid JSON, no markdown:
   } | null
 }`;
 
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini timeout')), 25000),
-    );
-    const geminiResult = await Promise.race([
-      model.generateContent(prompt),
-      timeoutPromise,
-    ]);
+    const gemini = await generateJson(prompt, ActivityResultSchema);
 
-    const responseText = geminiResult.response.text().trim();
-
-    let jsonStr = responseText.replace(/```json\n?|\n?```/g, '').trim();
-
-    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error(
-        'No JSON object found in Gemini response:',
-        responseText.slice(0, 200),
-      );
-      return NextResponse.json(
-        { valid: false, reason: 'Could not parse AI response', result: null },
-        { status: 200 },
-      );
-    }
-    jsonStr = jsonMatch[0];
-
-    let parsed;
-    try {
-      parsed = ActivityResultSchema.parse(JSON.parse(jsonStr));
-    } catch (parseError) {
-      console.error(
-        'JSON parse/validation error:',
-        parseError,
-        'Raw:',
-        jsonStr.slice(0, 200),
-      );
+    if (!gemini.ok) {
+      if (gemini.reason === 'timeout') {
+        return NextResponse.json({ error: 'timeout' }, { status: 504 });
+      }
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },
       );
     }
 
-    return NextResponse.json(parsed);
+    return NextResponse.json(gemini.data);
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: 'Analysis failed' }, { status: 500 });

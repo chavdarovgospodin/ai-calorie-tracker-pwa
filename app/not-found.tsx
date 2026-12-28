@@ -1,4 +1,4 @@
-import Link from 'next/link'
+import Link from 'next/link';
 
 export default function NotFound() {
   return (
@@ -7,7 +7,9 @@ export default function NotFound() {
         <h1 className="text-6xl font-black bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent mb-2">
           404
         </h1>
-        <p className="text-lg font-semibold text-[#F8FAFC] mb-1">Page not found</p>
+        <p className="text-lg font-semibold text-[#F8FAFC] mb-1">
+          Page not found
+        </p>
         <p className="text-sm text-[#64748B] mb-8">
           The page you&apos;re looking for doesn&apos;t exist.
         </p>
@@ -19,5 +21,5 @@ export default function NotFound() {
         </Link>
       </div>
     </div>
-  )
+  );
 }

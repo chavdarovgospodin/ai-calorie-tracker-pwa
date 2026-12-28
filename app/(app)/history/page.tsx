@@ -10,11 +10,14 @@ import {
   Beef,
   Droplets,
   Wheat,
+  Leaf,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
-import type { UserProfile } from '@/lib/types';
+import { useProfile, useUser } from '@/lib/queries';
 import { useLocale } from '@/lib/locale-context';
+import { getFiberTarget } from '@/lib/calculations';
+import { targetForDate, useCalorieTargets } from '@/lib/targets';
 
 interface DayData {
   date: string;
@@ -22,6 +25,8 @@ interface DayData {
   protein: number;
   carbs: number;
   fat: number;
+  fiber: number;
+  hasFood: boolean;
   burned: number;
   water: number;
 }
@@ -58,28 +63,10 @@ export default function HistoryPage() {
 
   const supabase = useMemo(() => createClient(), []);
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const { data: user } = useUser();
 
-  const { data: profile } = useQuery<UserProfile | null>({
-    queryKey: ['profile', user?.id],
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('user_id', user!.id)
-        .single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profile } = useProfile();
+  const { data: calorieTargets } = useCalorieTargets();
 
   const { data: earliestMonth } = useQuery<{
     year: number;
@@ -110,6 +97,9 @@ export default function HistoryPage() {
           .limit(1)
           .maybeSingle(),
       ]);
+      for (const res of [foodRes, activityRes, waterRes]) {
+        if (res.error) throw res.error;
+      }
       const dates = [
         foodRes.data?.date,
         activityRes.data?.date,
@@ -147,84 +137,36 @@ export default function HistoryPage() {
           .gte('date', start)
           .lte('date', end),
       ]);
+      for (const res of [foodRes, activityRes, waterRes]) {
+        if (res.error) throw res.error;
+      }
       const dayMap: Record<string, DayData> = {};
+      const getDay = (date: string): DayData =>
+        (dayMap[date] ??= {
+          date,
+          calories: 0,
+          protein: 0,
+          carbs: 0,
+          fat: 0,
+          fiber: 0,
+          hasFood: false,
+          burned: 0,
+          water: 0,
+        });
       for (const entry of foodRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-            burned: 0,
-            water: 0,
-          };
-        dayMap[entry.date].calories += entry.calories;
-      }
-      for (const entry of foodRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-            burned: 0,
-            water: 0,
-          };
-        dayMap[entry.date].protein += entry.protein;
-      }
-      for (const entry of foodRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-            burned: 0,
-            water: 0,
-          };
-        dayMap[entry.date].carbs += entry.carbs;
-      }
-      for (const entry of foodRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-            burned: 0,
-            water: 0,
-          };
-        dayMap[entry.date].fat += entry.fat;
+        const day = getDay(entry.date);
+        day.hasFood = true;
+        day.calories += entry.calories;
+        day.protein += entry.protein ?? 0;
+        day.carbs += entry.carbs ?? 0;
+        day.fat += entry.fat ?? 0;
+        day.fiber += entry.fiber ?? 0;
       }
       for (const entry of activityRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            burned: 0,
-            water: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-          };
-        dayMap[entry.date].burned += entry.calories_burned;
+        getDay(entry.date).burned += entry.calories_burned;
       }
       for (const entry of waterRes.data ?? []) {
-        if (!dayMap[entry.date])
-          dayMap[entry.date] = {
-            date: entry.date,
-            calories: 0,
-            burned: 0,
-            protein: 0,
-            fat: 0,
-            carbs: 0,
-            water: 0,
-          };
-        dayMap[entry.date].water += entry.amount_ml;
+        getDay(entry.date).water += entry.amount_ml;
       }
       return Object.values(dayMap).sort((a, b) => b.date.localeCompare(a.date));
     },
@@ -253,30 +195,37 @@ export default function HistoryPage() {
   const isEarliestMonth = earliestMonth
     ? year === earliestMonth.year && month === earliestMonth.month
     : false;
-  const target = profile?.daily_calorie_target ?? 2000;
-  const trackedDays = days.length;
-  const avgCalories =
+  const currentTarget = profile?.daily_calorie_target ?? 2000;
+  // Base target in effect on each day (calorie_target_history), so changing
+  // weight/goal/settings doesn't rewrite past months.
+  const baseFor = (date: string) =>
+    targetForDate(calorieTargets, date, currentTarget);
+  // Summary stats only count days with at least one FOOD entry — a day with only
+  // water/activity logged would otherwise pull every average down (0 kcal / 0 g).
+  const foodDays = days.filter((d) => d.hasFood);
+  const trackedDays = foodDays.length;
+  const avgOf = (pick: (d: DayData) => number) =>
     trackedDays > 0
-      ? Math.round(days.reduce((s, d) => s + d.calories, 0) / trackedDays)
+      ? Math.round(foodDays.reduce((s, d) => s + pick(d), 0) / trackedDays)
       : 0;
-  const avgProtein =
+  const avgCalories = avgOf((d) => d.calories);
+  const avgProtein = avgOf((d) => d.protein);
+  const avgCarbs = avgOf((d) => d.carbs);
+  const avgFat = avgOf((d) => d.fat);
+  const avgFiber = avgOf((d) => d.fiber);
+  const avgTarget =
     trackedDays > 0
-      ? Math.round(days.reduce((s, d) => s + d.protein, 0) / trackedDays)
-      : 0;
-  const avgCarbs =
-    trackedDays > 0
-      ? Math.round(days.reduce((s, d) => s + d.carbs, 0) / trackedDays)
-      : 0;
-  const avgFat =
-    trackedDays > 0
-      ? Math.round(days.reduce((s, d) => s + d.fat, 0) / trackedDays)
-      : 0;
-  const totalCaloriesMonth = days.reduce((s, d) => s + d.calories, 0);
-  const totalTargetMonth = days.reduce((s, d) => s + (target + d.burned), 0);
-  const totalDiff = totalCaloriesMonth - totalTargetMonth;
-  const totalProteinMonth = days.reduce((s, d) => s + d.protein, 0);
-  const totalCarbsMonth = days.reduce((s, d) => s + d.carbs, 0);
-  const totalFatMonth = days.reduce((s, d) => s + d.fat, 0);
+      ? Math.round(
+          foodDays.reduce((s, d) => s + baseFor(d.date), 0) / trackedDays,
+        )
+      : currentTarget;
+  const fiberGoalDays = foodDays.filter(
+    (d) => d.fiber >= getFiberTarget(baseFor(d.date)),
+  ).length;
+  const totalDiff = foodDays.reduce(
+    (s, d) => s + d.calories - (baseFor(d.date) + d.burned),
+    0,
+  );
 
   return (
     <div className="p-4">
@@ -318,7 +267,7 @@ export default function HistoryPage() {
               {isLoading ? '–' : avgCalories.toLocaleString()}
             </p>
             <p className="text-[10px] text-[#64748B]">
-              {t.target} {target.toLocaleString()}
+              {t.target} {avgTarget.toLocaleString()}
             </p>
           </div>
           <div>
@@ -359,7 +308,7 @@ export default function HistoryPage() {
         <div className="grid grid-cols-3 gap-3">
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <Beef size={18} color="#16A34A" strokeWidth={2} />
+              <Beef size={18} className="text-indigo-400" strokeWidth={2} />
               <span className="text-xs text-[#64748B]">{t.avgProtein}</span>
             </div>
             <p className="text-xl font-bold text-[#F8FAFC]">
@@ -368,7 +317,7 @@ export default function HistoryPage() {
           </div>
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <Wheat size={18} color="#2563EB" strokeWidth={2} />
+              <Wheat size={18} className="text-emerald-400" strokeWidth={2} />
               <span className="text-xs text-[#64748B]">{t.avgCarbs}</span>
             </div>
             <p className="text-xl font-bold text-[#F8FAFC]">
@@ -377,13 +326,27 @@ export default function HistoryPage() {
           </div>
           <div>
             <div className="flex items-center gap-1.5 mb-1">
-              <Droplets size={18} color="#EA580C" strokeWidth={2} />
+              <Droplets size={18} className="text-amber-400" strokeWidth={2} />
               <span className="text-xs text-[#64748B]">{t.avgFat}</span>
             </div>
             <p className="text-xl font-bold text-[#F8FAFC]">
               {isLoading ? '–' : avgFat.toLocaleString()}
             </p>
           </div>
+        </div>
+        <hr className="my-4 border-0 border-t border-dashed border-[#334155]" />
+        <div className="flex items-center gap-1.5 flex-wrap text-xs text-[#64748B]">
+          <Leaf size={16} className="text-rose-400" strokeWidth={2} />
+          <span>{t.fiber}</span>
+          <span className="font-bold text-sm text-[#F8FAFC] tabular-nums ml-1">
+            {isLoading ? '–' : `${avgFiber}${t.gramUnit}`}
+          </span>
+          <span>/ {t.perDay}</span>
+          <span className="mx-1">·</span>
+          <span>{t.fiberGoalDays}</span>
+          <span className="font-semibold text-rose-400 tabular-nums">
+            {isLoading ? '–' : `${fiberGoalDays}/${trackedDays}`}
+          </span>
         </div>
       </div>
 
@@ -405,8 +368,7 @@ export default function HistoryPage() {
       ) : (
         <div className="space-y-2">
           {days.map((day) => {
-            const dayTarget =
-              (profile?.daily_calorie_target ?? 2000) + day.burned;
+            const dayTarget = baseFor(day.date) + day.burned;
             const diff = day.calories - dayTarget;
             const isOver = diff > 0;
             const pct =

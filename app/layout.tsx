@@ -75,9 +75,7 @@ export default function RootLayout({
       <body
         className={`${inter.variable} font-sans antialiased bg-[#0A0A0F] text-[#F8FAFC]`}
       >
-        <Providers>
-          {children}
-        </Providers>
+        <Providers>{children}</Providers>
         <Toaster
           theme="dark"
           toastOptions={{

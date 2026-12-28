@@ -9,6 +9,8 @@ import type { FoodEntry } from '@/lib/types';
 import { useLocale } from '@/lib/locale-context';
 import { invalidateDayData } from '@/lib/query-keys';
 
+const numStr = (v: number | null | undefined) => (v != null ? String(v) : '');
+
 interface FoodDetailSheetProps {
   entry: FoodEntry | null;
   date: string;
@@ -53,36 +55,35 @@ export default function FoodDetailSheet({
   const [saving, setSaving] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [showLogOptions, setShowLogOptions] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Remounted per entry (`key` in the parent), so initial state comes straight from props.
+  const [editing, setEditing] = useState(initialEditing && !!entry);
   const isPastDay = date < today;
 
   // Edit-form fields (strings so inputs stay controlled).
-  const [fName, setFName] = useState('');
-  const [fCalories, setFCalories] = useState('');
-  const [fProtein, setFProtein] = useState('');
-  const [fCarbs, setFCarbs] = useState('');
-  const [fFat, setFFat] = useState('');
-  const [fFiber, setFFiber] = useState('');
-  const [fQuantity, setFQuantity] = useState('');
-  const [fNotes, setFNotes] = useState('');
+  const [fName, setFName] = useState(entry?.name ?? '');
+  const [fCalories, setFCalories] = useState(
+    entry ? String(entry.calories) : '',
+  );
+  const [fProtein, setFProtein] = useState(numStr(entry?.protein));
+  const [fCarbs, setFCarbs] = useState(numStr(entry?.carbs));
+  const [fFat, setFFat] = useState(numStr(entry?.fat));
+  const [fFiber, setFFiber] = useState(numStr(entry?.fiber));
+  const [fQuantity, setFQuantity] = useState(entry?.quantity ?? '');
+  const [fNotes, setFNotes] = useState(entry?.notes ?? '');
 
   function fillEditFields(e: FoodEntry) {
     setFName(e.name);
     setFCalories(String(e.calories));
-    setFProtein(e.protein != null ? String(e.protein) : '');
-    setFCarbs(e.carbs != null ? String(e.carbs) : '');
-    setFFat(e.fat != null ? String(e.fat) : '');
-    setFFiber(e.fiber != null ? String(e.fiber) : '');
+    setFProtein(numStr(e.protein));
+    setFCarbs(numStr(e.carbs));
+    setFFat(numStr(e.fat));
+    setFFiber(numStr(e.fiber));
     setFQuantity(e.quantity ?? '');
     setFNotes(e.notes ?? '');
   }
 
   useEffect(() => {
     if (!entry) return;
-    if (initialEditing) {
-      fillEditFields(entry);
-      setEditing(true);
-    }
     supabase
       .from('favorite_foods')
       .select('id')
@@ -90,11 +91,6 @@ export default function FoodDetailSheet({
       .ilike('name', entry.name)
       .maybeSingle()
       .then(({ data }) => setIsFavorite(!!data));
-    return () => {
-      setSaving(false);
-      setIsFavorite(false);
-      setEditing(false);
-    };
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function startEditing() {
@@ -265,7 +261,10 @@ export default function FoodDetailSheet({
   }
 
   const editInput =
-    'w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-3 py-2 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors';
+    'w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors';
+  const editLabel = 'block text-sm font-medium text-[#F8FAFC] mb-1.5';
+  const macroInput =
+    'w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl pl-3 pr-7 py-2 text-sm text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors';
 
   return (
     <>
@@ -295,16 +294,21 @@ export default function FoodDetailSheet({
 
         {editing ? (
           /* ---------- EDIT MODE ---------- */
-          <div className="pt-1 pr-14">
-            <label className="block text-xs text-[#64748B] mb-1">{t.foodName}</label>
-            <input
-              value={fName}
-              onChange={(e) => setFName(e.target.value)}
-              className={`${editInput} mb-3`}
-            />
-            <div className="grid grid-cols-2 gap-2 mb-3">
+          <div className="pt-1">
+            <h3 className="font-bold text-[#F8FAFC] text-lg leading-tight mb-4 pr-14">
+              {t.edit}
+            </h3>
+            <div className="space-y-4 mb-5">
               <div>
-                <label className="block text-xs text-[#64748B] mb-1">{t.kcal}</label>
+                <label className={editLabel}>{t.foodName}</label>
+                <input
+                  value={fName}
+                  onChange={(e) => setFName(e.target.value)}
+                  className={editInput}
+                />
+              </div>
+              <div>
+                <label className={editLabel}>{t.kcal}</label>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -315,44 +319,63 @@ export default function FoodDetailSheet({
                   className={editInput}
                 />
               </div>
+              <div className="border border-[#1E1E2E] rounded-xl overflow-hidden">
+                <p className="px-4 py-3 text-sm text-[#64748B] border-b border-[#1E1E2E]">
+                  {t.macros} ({t.optional})
+                </p>
+                <div className="grid grid-cols-2 gap-3 p-4">
+                  {(
+                    [
+                      [t.protein, fProtein, setFProtein, 'text-indigo-400'],
+                      [t.carbs, fCarbs, setFCarbs, 'text-emerald-400'],
+                      [t.fat, fFat, setFFat, 'text-amber-400'],
+                      [t.fiber, fFiber, setFFiber, 'text-rose-400'],
+                    ] as const
+                  ).map(([label, val, setter, unitColor], i) => (
+                    <div key={i}>
+                      <label className="block text-xs text-[#64748B] mb-1.5">
+                        {label}
+                      </label>
+                      <div className="relative">
+                        <input
+                          type="number"
+                          inputMode="decimal"
+                          min={0}
+                          step={0.1}
+                          value={val}
+                          onChange={(e) => setter(e.target.value)}
+                          placeholder="0"
+                          className={macroInput}
+                        />
+                        <span
+                          className={`absolute right-2.5 top-1/2 -translate-y-1/2 text-xs ${unitColor}`}
+                        >
+                          {t.gramUnit}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
               <div>
-                <label className="block text-xs text-[#64748B] mb-1">{t.quantity}</label>
+                <label className={editLabel}>{t.quantity}</label>
                 <input
                   value={fQuantity}
                   onChange={(e) => setFQuantity(e.target.value)}
+                  placeholder={t.quantityPlaceholder}
+                  className={editInput}
+                />
+              </div>
+              <div>
+                <label className={editLabel}>{t.notes}</label>
+                <input
+                  value={fNotes}
+                  onChange={(e) => setFNotes(e.target.value)}
+                  placeholder={t.notesPlaceholder}
                   className={editInput}
                 />
               </div>
             </div>
-            <div className="grid grid-cols-4 gap-2 mb-3">
-              {(
-                [
-                  [t.protein, fProtein, setFProtein],
-                  [t.carbs, fCarbs, setFCarbs],
-                  [t.fat, fFat, setFFat],
-                  [t.fiber, fFiber, setFFiber],
-                ] as const
-              ).map(([label, val, setter], i) => (
-                <div key={i}>
-                  <label className="block text-[10px] text-[#64748B] mb-1">{label}</label>
-                  <input
-                    type="number"
-                    inputMode="decimal"
-                    min={0}
-                    step={0.1}
-                    value={val}
-                    onChange={(e) => setter(e.target.value)}
-                    className={`${editInput} px-2`}
-                  />
-                </div>
-              ))}
-            </div>
-            <label className="block text-xs text-[#64748B] mb-1">{t.notes}</label>
-            <input
-              value={fNotes}
-              onChange={(e) => setFNotes(e.target.value)}
-              className={`${editInput} mb-4`}
-            />
             <div className="flex gap-3">
               <button
                 onClick={handleSaveEdit}
@@ -401,25 +424,29 @@ export default function FoodDetailSheet({
               <div className="bg-[#0A0A0F] rounded-xl p-2.5 text-center">
                 <p className="text-[10px] text-[#64748B] mb-1">{t.protein}</p>
                 <p className="text-base font-bold text-indigo-400">
-                  {entry.protein ?? 0}г
+                  {entry.protein ?? 0}
+                  {t.gramUnit}
                 </p>
               </div>
               <div className="bg-[#0A0A0F] rounded-xl p-2.5 text-center">
                 <p className="text-[10px] text-[#64748B] mb-1">{t.carbs}</p>
                 <p className="text-base font-bold text-emerald-400">
-                  {entry.carbs ?? 0}г
+                  {entry.carbs ?? 0}
+                  {t.gramUnit}
                 </p>
               </div>
               <div className="bg-[#0A0A0F] rounded-xl p-2.5 text-center">
                 <p className="text-[10px] text-[#64748B] mb-1">{t.fat}</p>
                 <p className="text-base font-bold text-amber-400">
-                  {entry.fat ?? 0}г
+                  {entry.fat ?? 0}
+                  {t.gramUnit}
                 </p>
               </div>
               <div className="bg-[#0A0A0F] rounded-xl p-2.5 text-center">
                 <p className="text-[10px] text-[#64748B] mb-1">{t.fiber}</p>
-                <p className="text-base font-bold text-[#94a3b8]">
-                  {entry.fiber ?? 0}г
+                <p className="text-base font-bold text-rose-400">
+                  {entry.fiber ?? 0}
+                  {t.gramUnit}
                 </p>
               </div>
             </div>
@@ -429,7 +456,9 @@ export default function FoodDetailSheet({
               {entry.quantity && (
                 <div className="flex justify-between py-2.5">
                   <span className="text-sm text-[#64748B]">{t.quantity}</span>
-                  <span className="text-sm text-[#F8FAFC]">{entry.quantity}</span>
+                  <span className="text-sm text-[#F8FAFC]">
+                    {entry.quantity}
+                  </span>
                 </div>
               )}
               <div className="flex justify-between py-2.5">

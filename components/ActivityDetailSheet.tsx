@@ -32,13 +32,18 @@ export default function ActivityDetailSheet({
   const [saving, setSaving] = useState(false);
   const [isFavorite, setIsFavorite] = useState(false);
   const [showLogOptions, setShowLogOptions] = useState(false);
-  const [editing, setEditing] = useState(false);
+  // Remounted per entry (`key` in the parent), so initial state comes straight from props.
+  const [editing, setEditing] = useState(initialEditing && !!entry);
   const isPastDay = date < today;
 
-  const [fDescription, setFDescription] = useState('');
-  const [fCalories, setFCalories] = useState('');
-  const [fDuration, setFDuration] = useState('');
-  const [fNotes, setFNotes] = useState('');
+  const [fDescription, setFDescription] = useState(entry?.description ?? '');
+  const [fCalories, setFCalories] = useState(
+    entry ? String(entry.calories_burned) : '',
+  );
+  const [fDuration, setFDuration] = useState(
+    entry?.duration_minutes != null ? String(entry.duration_minutes) : '',
+  );
+  const [fNotes, setFNotes] = useState(entry?.notes ?? '');
 
   function fillEditFields(e: ActivityEntry) {
     setFDescription(e.description);
@@ -49,10 +54,6 @@ export default function ActivityDetailSheet({
 
   useEffect(() => {
     if (!entry) return;
-    if (initialEditing) {
-      fillEditFields(entry);
-      setEditing(true);
-    }
     supabase
       .from('favorite_activities')
       .select('id')
@@ -60,11 +61,6 @@ export default function ActivityDetailSheet({
       .ilike('name', entry.description)
       .maybeSingle()
       .then(({ data }) => setIsFavorite(!!data));
-    return () => {
-      setSaving(false);
-      setIsFavorite(false);
-      setEditing(false);
-    };
   }, [entry?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   function startEditing() {
@@ -113,7 +109,12 @@ export default function ActivityDetailSheet({
     setSaving(true);
     const { error } = await supabase
       .from('activity_entries')
-      .update({ description, calories_burned, duration_minutes, notes: fNotes.trim() || null })
+      .update({
+        description,
+        calories_burned,
+        duration_minutes,
+        notes: fNotes.trim() || null,
+      })
       .eq('id', entry!.id);
     if (error) {
       toast.error(t.failedToUpdate);
@@ -242,7 +243,9 @@ export default function ActivityDetailSheet({
         {editing ? (
           /* ---------- EDIT MODE ---------- */
           <div className="pt-1 pr-14">
-            <label className="block text-xs text-[#64748B] mb-1">{t.activityName}</label>
+            <label className="block text-xs text-[#64748B] mb-1">
+              {t.activityName}
+            </label>
             <input
               value={fDescription}
               onChange={(e) => setFDescription(e.target.value)}
@@ -250,7 +253,9 @@ export default function ActivityDetailSheet({
             />
             <div className="grid grid-cols-2 gap-2 mb-3">
               <div>
-                <label className="block text-xs text-[#64748B] mb-1">{t.caloriesBurned}</label>
+                <label className="block text-xs text-[#64748B] mb-1">
+                  {t.caloriesBurned}
+                </label>
                 <input
                   type="number"
                   inputMode="numeric"
@@ -276,7 +281,9 @@ export default function ActivityDetailSheet({
                 />
               </div>
             </div>
-            <label className="block text-xs text-[#64748B] mb-1">{t.notes}</label>
+            <label className="block text-xs text-[#64748B] mb-1">
+              {t.notes}
+            </label>
             <input
               value={fNotes}
               onChange={(e) => setFNotes(e.target.value)}

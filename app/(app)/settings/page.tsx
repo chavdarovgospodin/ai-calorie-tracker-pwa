@@ -1,13 +1,22 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { Save, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { createClient } from '@/lib/supabase/client';
-import { calculateFromProfile } from '@/lib/calculations';
+import {
+  MANUAL_CALORIES_MAX,
+  MANUAL_CALORIES_MIN,
+  calculateFromProfile,
+  getFiberTarget,
+  getMacroTargets,
+} from '@/lib/calculations';
+import { invalidateTargets, recordCalorieTarget } from '@/lib/targets';
+import WeightSection from '@/components/WeightSection';
 import type { UserProfile } from '@/lib/types';
+import { useProfile, useUser } from '@/lib/queries';
 import { useLocale } from '@/lib/locale-context';
 import type { Locale } from '@/lib/i18n';
 import AvatarUpload from '@/components/AvatarUpload';
@@ -25,11 +34,12 @@ export default function SettingsPage() {
   const [ageStr, setAgeStr] = useState('');
   const [age, setAge] = useState<number | undefined>(undefined);
 
-  const [weightStr, setWeightStr] = useState('');
-  const [weight, setWeight] = useState<number | undefined>(undefined);
-
   const [heightStr, setHeightStr] = useState('');
   const [height, setHeight] = useState<number | undefined>(undefined);
+
+  // Goal weight is optional: '' → null, invalid → undefined.
+  const [goalWeightStr, setGoalWeightStr] = useState('');
+  const [goalWeight, setGoalWeight] = useState<number | null | undefined>(null);
 
   const [gender, setGender] = useState<UserProfile['gender']>('male');
   const [goal, setGoal] = useState<UserProfile['goal']>('maintain');
@@ -39,63 +49,53 @@ export default function SettingsPage() {
   const [waterGoalStr, setWaterGoalStr] = useState('2000');
   const [waterGoal, setWaterGoal] = useState<number | undefined>(2000);
 
+  const [targetMode, setTargetMode] =
+    useState<UserProfile['calorie_target_mode']>('auto');
+  const [manualTargetStr, setManualTargetStr] = useState('');
+  const [manualTarget, setManualTarget] = useState<number | undefined>(
+    undefined,
+  );
+
   const supabase = useMemo(() => createClient(), []);
   const queryClient = useQueryClient();
 
-  const { data: user } = useQuery({
-    queryKey: ['user'],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      return user;
-    },
-  });
+  const { data: user } = useUser();
 
-  const { data: profileData } = useQuery<UserProfile | null>({
-    queryKey: ['profile', user?.id],
-    staleTime: Infinity,
-    queryFn: async () => {
-      const { data } = await supabase
-        .from('user_profiles')
-        .select('*')
-        .eq('user_id', user!.id)
-        .single();
-      return data;
-    },
-    enabled: !!user,
-  });
+  const { data: profileData } = useProfile();
 
-  useEffect(() => {
-    if (profileData) {
-      setAgeStr(String(profileData.age));
-      setAge(profileData.age);
-      setWeightStr(String(profileData.weight));
-      setWeight(profileData.weight);
-      setHeightStr(String(profileData.height));
-      setHeight(profileData.height);
-      setGender(profileData.gender);
-      setGoal(profileData.goal);
-      setActivityLevel(profileData.activity_level);
-      setWaterGoalStr(String(profileData?.daily_water_goal ?? 2000));
-      setWaterGoal(profileData?.daily_water_goal ?? 2000);
-    }
-  }, [profileData]);
+  // Sync the form whenever a new profile object arrives (initial load / after save),
+  // adjusting state during render instead of in an effect.
+  const [syncedProfile, setSyncedProfile] = useState<
+    UserProfile | null | undefined
+  >(undefined);
+  if (profileData && profileData !== syncedProfile) {
+    setSyncedProfile(profileData);
+    setAgeStr(String(profileData.age));
+    setAge(profileData.age);
+    setHeightStr(String(profileData.height));
+    setHeight(profileData.height);
+    setGoalWeightStr(
+      profileData.goal_weight != null ? String(profileData.goal_weight) : '',
+    );
+    setGoalWeight(
+      profileData.goal_weight != null ? Number(profileData.goal_weight) : null,
+    );
+    setGender(profileData.gender);
+    setGoal(profileData.goal);
+    setActivityLevel(profileData.activity_level);
+    setWaterGoalStr(String(profileData?.daily_water_goal ?? 2000));
+    setWaterGoal(profileData?.daily_water_goal ?? 2000);
+    setTargetMode(profileData.calorie_target_mode ?? 'auto');
+    setManualTargetStr(String(profileData.daily_calorie_target));
+    setManualTarget(profileData.daily_calorie_target);
+  }
 
   const isLoading = !user || profileData === undefined;
 
-  const hasChanges = profileData
-    ? age !== profileData.age ||
-      weight !== profileData.weight ||
-      height !== profileData.height ||
-      gender !== profileData.gender ||
-      goal !== profileData.goal ||
-      activityLevel !== profileData.activity_level ||
-      waterGoal !== (profileData?.daily_water_goal ?? 2000)
-    : false;
+  // Weight is owned by the weight log (WeightSection), not by this form.
+  const weight = profileData ? Number(profileData.weight) : undefined;
 
-  const caloriePreview =
+  const autoTarget =
     age !== undefined && weight !== undefined && height !== undefined
       ? calculateFromProfile({
           age,
@@ -106,19 +106,63 @@ export default function SettingsPage() {
           activity_level: activityLevel,
         } as ProfileFields)
       : null;
+  const effectiveTarget = targetMode === 'auto' ? autoTarget : manualTarget;
+
+  const macroPreview =
+    effectiveTarget != null &&
+    age !== undefined &&
+    weight !== undefined &&
+    height !== undefined
+      ? getMacroTargets({
+          baseCalories: effectiveTarget,
+          burnedCalories: 0,
+          weight,
+          height,
+          age,
+          gender,
+          goal,
+        })
+      : null;
+
+  const hasChanges = profileData
+    ? age !== profileData.age ||
+      height !== profileData.height ||
+      goalWeight !==
+        (profileData.goal_weight != null
+          ? Number(profileData.goal_weight)
+          : null) ||
+      gender !== profileData.gender ||
+      goal !== profileData.goal ||
+      activityLevel !== profileData.activity_level ||
+      waterGoal !== (profileData?.daily_water_goal ?? 2000) ||
+      targetMode !== profileData.calorie_target_mode ||
+      effectiveTarget !== profileData.daily_calorie_target
+    : false;
+
+  const formValid =
+    age !== undefined &&
+    height !== undefined &&
+    weight !== undefined &&
+    goalWeight !== undefined &&
+    waterGoal !== undefined &&
+    effectiveTarget != null;
 
   async function handleSave() {
-    if (age === undefined || weight === undefined || height === undefined) {
+    if (
+      !user ||
+      !profileData ||
+      !formValid ||
+      age === undefined ||
+      height === undefined ||
+      weight === undefined ||
+      goalWeight === undefined ||
+      waterGoal === undefined ||
+      effectiveTarget == null
+    ) {
       toast.error(t.pleaseFillAllFields);
       return;
     }
-    if (waterGoal === undefined) {
-      toast.error(t.invalidWaterGoal);
-      return;
-    }
     setSaving(true);
-
-    if (!user) { setSaving(false); return; }
 
     const profileFields: ProfileFields = {
       age,
@@ -129,13 +173,13 @@ export default function SettingsPage() {
       activity_level: activityLevel,
     };
 
-    const daily_calorie_target = calculateFromProfile(profileFields);
-
     const { error } = await supabase.from('user_profiles').upsert(
       {
         user_id: user.id,
         ...profileFields,
-        daily_calorie_target,
+        goal_weight: goalWeight,
+        calorie_target_mode: targetMode,
+        daily_calorie_target: effectiveTarget,
         daily_water_goal: waterGoal,
         onboarding_completed: true,
       },
@@ -145,14 +189,19 @@ export default function SettingsPage() {
     if (error) {
       toast.error(t.failedToSave + ': ' + error.message);
     } else {
-      // Keep the JWT mirror in sync (see middleware onboarding check).
+      if (effectiveTarget !== profileData.daily_calorie_target) {
+        await recordCalorieTarget(supabase, user.id, effectiveTarget).catch(
+          (e) => console.error('Failed to record calorie target:', e),
+        );
+      }
+      // Keep the JWT mirror in sync (see proxy.ts onboarding check).
       if (user.user_metadata?.onboarding_completed !== true) {
         await supabase.auth.updateUser({
           data: { onboarding_completed: true },
         });
       }
       toast.success(t.profileUpdated);
-      queryClient.invalidateQueries({ queryKey: ['profile', user.id] });
+      invalidateTargets(queryClient, user.id);
     }
     setSaving(false);
   }
@@ -205,6 +254,9 @@ export default function SettingsPage() {
           <p className="font-medium text-[#F8FAFC]">{user?.email}</p>
         </div>
       </div>
+
+      {/* Weight log + goal progress (saves on its own, independent of the form) */}
+      {profileData && <WeightSection profile={profileData} />}
 
       {/* Language Section */}
       <div className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4 mb-5">
@@ -269,34 +321,6 @@ export default function SettingsPage() {
           </div>
           <div>
             <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5">
-              {t.weight} (kg)
-            </label>
-            <input
-              type="number"
-              inputMode="decimal"
-              value={weightStr}
-              onChange={(e) => {
-                const val = e.target.value;
-                setWeightStr(val);
-                const n = parseFloat(val);
-                if (!isNaN(n) && n >= 20 && n <= 300) {
-                  setWeight(n);
-                } else {
-                  setWeight(undefined);
-                }
-              }}
-              className={inputClass}
-              placeholder="70"
-              min={20}
-              max={300}
-              step={0.1}
-            />
-            {weightStr && weight === undefined && (
-              <p className="text-xs text-red-400 mt-1">{t.invalidWeight}</p>
-            )}
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5">
               {t.height} (cm)
             </label>
             <input
@@ -321,6 +345,38 @@ export default function SettingsPage() {
             />
             {heightStr && height === undefined && (
               <p className="text-xs text-red-400 mt-1">{t.invalidHeight}</p>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-medium text-[#F8FAFC] mb-1.5 truncate">
+              {t.goalWeight}
+            </label>
+            <input
+              type="number"
+              inputMode="decimal"
+              value={goalWeightStr}
+              onChange={(e) => {
+                const val = e.target.value;
+                setGoalWeightStr(val);
+                if (val.trim() === '') {
+                  setGoalWeight(null);
+                  return;
+                }
+                const n = parseFloat(val);
+                setGoalWeight(
+                  !isNaN(n) && n >= 20 && n <= 300
+                    ? Math.round(n * 10) / 10
+                    : undefined,
+                );
+              }}
+              className={inputClass}
+              placeholder={t.optional}
+              min={20}
+              max={300}
+              step={0.1}
+            />
+            {goalWeight === undefined && (
+              <p className="text-xs text-red-400 mt-1">{t.invalidGoalWeight}</p>
             )}
           </div>
         </div>
@@ -402,18 +458,105 @@ export default function SettingsPage() {
           )}
         </div>
 
-        {caloriePreview && (
-          <div className="p-4 rounded-2xl bg-indigo-600/10 border border-indigo-500/30">
-            <p className="text-xs text-[#64748B]">{t.calculatedDailyTarget}</p>
-            <p className="text-2xl font-bold text-indigo-400 mt-1">
-              {caloriePreview.toLocaleString()} {t.kcal}
-            </p>
+        {/* Daily calorie target: automatic (formula) or manual */}
+        <div className="bg-[#111118] border border-[#1E1E2E] rounded-2xl p-4">
+          <p className="text-sm font-medium text-[#F8FAFC] mb-3">
+            {t.dailyCalorieTarget}
+          </p>
+          <div className="grid grid-cols-2 gap-2 mb-3">
+            {(['auto', 'manual'] as const).map((mode) => (
+              <button
+                key={mode}
+                onClick={() => setTargetMode(mode)}
+                className={`py-2 rounded-xl text-sm font-semibold transition-colors ${
+                  targetMode === mode
+                    ? 'bg-indigo-600 text-white'
+                    : 'bg-[#0A0A0F] border border-[#1E1E2E] text-[#64748B] hover:text-[#F8FAFC]'
+                }`}
+              >
+                {mode === 'auto' ? t.targetAuto : t.targetManual}
+              </button>
+            ))}
           </div>
-        )}
+
+          {targetMode === 'auto' ? (
+            <p className="text-2xl font-bold text-indigo-400">
+              {autoTarget != null ? autoTarget.toLocaleString() : '–'}{' '}
+              <span className="text-sm font-normal text-[#64748B]">
+                {t.kcal}
+              </span>
+            </p>
+          ) : (
+            <div>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={MANUAL_CALORIES_MIN}
+                max={MANUAL_CALORIES_MAX}
+                step={10}
+                value={manualTargetStr}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setManualTargetStr(val);
+                  const n = Math.round(parseFloat(val));
+                  setManualTarget(
+                    !isNaN(n) &&
+                      n >= MANUAL_CALORIES_MIN &&
+                      n <= MANUAL_CALORIES_MAX
+                      ? n
+                      : undefined,
+                  );
+                }}
+                className={inputClass}
+                placeholder={autoTarget != null ? String(autoTarget) : '2000'}
+              />
+              {manualTarget === undefined && (
+                <p className="text-xs text-red-400 mt-1">
+                  {t.invalidManualTarget}
+                </p>
+              )}
+            </div>
+          )}
+          <p className="text-xs text-[#64748B] mt-2">
+            {targetMode === 'auto' ? t.autoTargetHint : t.manualTargetHint}
+          </p>
+
+          {macroPreview && effectiveTarget != null && (
+            <div className="mt-4 pt-3 border-t border-[#1E1E2E]">
+              <p className="text-xs text-[#64748B] mb-2">{t.macroTargets}</p>
+              <div className="grid grid-cols-4 gap-2">
+                {(
+                  [
+                    [t.protein, macroPreview.protein, 'text-indigo-400'],
+                    [t.carbs, macroPreview.carbs, 'text-emerald-400'],
+                    [t.fat, macroPreview.fat, 'text-amber-400'],
+                    [t.fiber, getFiberTarget(effectiveTarget), 'text-rose-400'],
+                  ] as const
+                ).map(([label, value, color]) => (
+                  <div
+                    key={label}
+                    className="bg-[#0A0A0F] rounded-xl p-2 text-center"
+                  >
+                    <p className="text-[10px] text-[#64748B] mb-0.5 truncate">
+                      {label}
+                    </p>
+                    <p className={`text-sm font-bold tabular-nums ${color}`}>
+                      {value}
+                      {t.gramUnit}
+                    </p>
+                  </div>
+                ))}
+              </div>
+              <p className="text-[10px] text-[#64748B] mt-2 leading-relaxed">
+                {t.macroMethodHint}
+              </p>
+            </div>
+          )}
+        </div>
 
         <button
           onClick={handleSave}
-          disabled={saving || !hasChanges || age === undefined || weight === undefined || height === undefined || waterGoal === undefined}
+          disabled={saving || !hasChanges || !formValid}
           className="w-full flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl px-5 py-2.5 font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
         >
           {saving ? (

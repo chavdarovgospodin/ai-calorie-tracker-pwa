@@ -38,10 +38,22 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
     desc: string;
   }[] = [
     { value: 'sedentary', label: t.sedentary, desc: t.sedentaryDesc },
-    { value: 'lightly_active', label: t.lightlyActive, desc: t.lightlyActiveDesc },
-    { value: 'moderately_active', label: t.moderatelyActive, desc: t.moderatelyActiveDesc },
+    {
+      value: 'lightly_active',
+      label: t.lightlyActive,
+      desc: t.lightlyActiveDesc,
+    },
+    {
+      value: 'moderately_active',
+      label: t.moderatelyActive,
+      desc: t.moderatelyActiveDesc,
+    },
     { value: 'very_active', label: t.veryActive, desc: t.veryActiveDesc },
-    { value: 'extremely_active', label: t.extremelyActive, desc: t.extremelyActiveDesc },
+    {
+      value: 'extremely_active',
+      label: t.extremelyActive,
+      desc: t.extremelyActiveDesc,
+    },
   ];
 
   function isStepComplete() {
@@ -86,9 +98,7 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
           <h1 className="text-2xl font-black bg-gradient-to-r from-indigo-400 to-purple-400 bg-clip-text text-transparent">
             CALIO
           </h1>
-          <p className="text-[#64748B] text-sm mt-1">
-            {t.letsSetupProfile}
-          </p>
+          <p className="text-[#64748B] text-sm mt-1">{t.letsSetupProfile}</p>
         </div>
 
         {/* Progress bar */}
@@ -162,13 +172,13 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
                     max={120}
                     value={ageStr}
                     onChange={(e) => {
-                      const val = e.target.value
-                      setAgeStr(val)
-                      const n = parseInt(val, 10)
+                      const val = e.target.value;
+                      setAgeStr(val);
+                      const n = parseInt(val, 10);
                       if (!isNaN(n) && n >= 10 && n <= 120) {
-                        setFormData((d) => ({ ...d, age: n }))
+                        setFormData((d) => ({ ...d, age: n }));
                       } else {
-                        setFormData((d) => ({ ...d, age: undefined }))
+                        setFormData((d) => ({ ...d, age: undefined }));
                       }
                     }}
                     placeholder="25"
@@ -190,20 +200,22 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
                     step={0.1}
                     value={weightStr}
                     onChange={(e) => {
-                      const val = e.target.value
-                      setWeightStr(val)
-                      const n = parseFloat(val)
+                      const val = e.target.value;
+                      setWeightStr(val);
+                      const n = parseFloat(val);
                       if (!isNaN(n) && n >= 20 && n <= 300) {
-                        setFormData((d) => ({ ...d, weight: n }))
+                        setFormData((d) => ({ ...d, weight: n }));
                       } else {
-                        setFormData((d) => ({ ...d, weight: undefined }))
+                        setFormData((d) => ({ ...d, weight: undefined }));
                       }
                     }}
                     placeholder="70"
                     className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
                   />
                   {weightStr && !formData.weight && (
-                    <p className="text-xs text-red-400 mt-1">{t.invalidWeight}</p>
+                    <p className="text-xs text-red-400 mt-1">
+                      {t.invalidWeight}
+                    </p>
                   )}
                 </div>
                 <div>
@@ -218,20 +230,22 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
                     step={0.1}
                     value={heightStr}
                     onChange={(e) => {
-                      const val = e.target.value
-                      setHeightStr(val)
-                      const n = parseFloat(val)
+                      const val = e.target.value;
+                      setHeightStr(val);
+                      const n = parseFloat(val);
                       if (!isNaN(n) && n >= 100 && n <= 250) {
-                        setFormData((d) => ({ ...d, height: n }))
+                        setFormData((d) => ({ ...d, height: n }));
                       } else {
-                        setFormData((d) => ({ ...d, height: undefined }))
+                        setFormData((d) => ({ ...d, height: undefined }));
                       }
                     }}
                     placeholder="175"
                     className="w-full bg-[#0A0A0F] border border-[#1E1E2E] focus:border-indigo-500 rounded-xl px-4 py-2.5 text-[#F8FAFC] placeholder-[#64748B] outline-none transition-colors"
                   />
                   {heightStr && !formData.height && (
-                    <p className="text-xs text-red-400 mt-1">{t.invalidHeight}</p>
+                    <p className="text-xs text-red-400 mt-1">
+                      {t.invalidHeight}
+                    </p>
                   )}
                 </div>
               </div>
@@ -244,9 +258,7 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
               <h2 className="text-xl font-bold text-[#F8FAFC] mb-2">
                 {t.yourGoal}
               </h2>
-              <p className="text-[#64748B] text-sm mb-6">
-                {t.goalHint}
-              </p>
+              <p className="text-[#64748B] text-sm mb-6">{t.goalHint}</p>
               <div className="space-y-3">
                 {[
                   {
@@ -305,7 +317,9 @@ export default function OnboardingSteps({ onComplete }: OnboardingStepsProps) {
 
               {/* Info hint */}
               <div className="flex items-start gap-3 bg-indigo-600/10 border border-indigo-500/20 rounded-xl p-3 mb-6">
-                <span className="text-indigo-400 text-base mt-0.5 flex-shrink-0">💡</span>
+                <span className="text-indigo-400 text-base mt-0.5 flex-shrink-0">
+                  💡
+                </span>
                 <p className="text-xs text-indigo-300 leading-relaxed">
                   {t.manualLogHint}
                 </p>

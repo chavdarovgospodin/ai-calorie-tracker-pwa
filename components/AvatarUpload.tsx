@@ -1,105 +1,109 @@
-'use client'
+'use client';
 
-import { useRef, useState } from 'react'
-import { Camera, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
-import { useQueryClient } from '@tanstack/react-query'
-import { createClient } from '@/lib/supabase/client'
-import { useLocale } from '@/lib/locale-context'
+import { useRef, useState } from 'react';
+import { Camera, Trash2 } from 'lucide-react';
+import { toast } from 'sonner';
+import { useQueryClient } from '@tanstack/react-query';
+import { createClient } from '@/lib/supabase/client';
+import { useLocale } from '@/lib/locale-context';
 
 interface AvatarUploadProps {
-  userId: string
-  avatarUrl: string | null
-  email: string
+  userId: string;
+  avatarUrl: string | null;
+  email: string;
 }
 
-const MAX_BYTES = 5 * 1024 * 1024
+const MAX_BYTES = 5 * 1024 * 1024;
 
 async function resizeToBlob(file: File, maxPx = 512): Promise<Blob> {
   return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
+    const img = new Image();
+    const url = URL.createObjectURL(file);
     img.onload = () => {
-      URL.revokeObjectURL(url)
-      const scale = Math.min(1, maxPx / Math.max(img.width, img.height))
-      const w = Math.round(img.width * scale)
-      const h = Math.round(img.height * scale)
-      const canvas = document.createElement('canvas')
-      canvas.width = w
-      canvas.height = h
-      canvas.getContext('2d')!.drawImage(img, 0, 0, w, h)
+      URL.revokeObjectURL(url);
+      const scale = Math.min(1, maxPx / Math.max(img.width, img.height));
+      const w = Math.round(img.width * scale);
+      const h = Math.round(img.height * scale);
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      canvas.getContext('2d')!.drawImage(img, 0, 0, w, h);
       canvas.toBlob(
         (blob) => (blob ? resolve(blob) : reject(new Error('toBlob failed'))),
         'image/jpeg',
         0.85,
-      )
-    }
-    img.onerror = reject
-    img.src = url
-  })
+      );
+    };
+    img.onerror = reject;
+    img.src = url;
+  });
 }
 
-export default function AvatarUpload({ userId, avatarUrl, email }: AvatarUploadProps) {
-  const { t } = useLocale()
-  const supabase = createClient()
-  const queryClient = useQueryClient()
-  const inputRef = useRef<HTMLInputElement>(null)
-  const [busy, setBusy] = useState(false)
+export default function AvatarUpload({
+  userId,
+  avatarUrl,
+  email,
+}: AvatarUploadProps) {
+  const { t } = useLocale();
+  const supabase = createClient();
+  const queryClient = useQueryClient();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
 
-  const letter = email ? email[0].toUpperCase() : '?'
+  const letter = email ? email[0].toUpperCase() : '?';
 
   async function handleFile(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
     if (file.size > MAX_BYTES) {
-      toast.error(t.photoTooLarge)
-      return
+      toast.error(t.photoTooLarge);
+      return;
     }
-    setBusy(true)
+    setBusy(true);
     try {
-      const blob = await resizeToBlob(file)
-      const path = `${userId}/avatar.jpg`
+      const blob = await resizeToBlob(file);
+      const path = `${userId}/avatar.jpg`;
       const { error: upErr } = await supabase.storage
         .from('avatars')
-        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' })
-      if (upErr) throw upErr
+        .upload(path, blob, { upsert: true, contentType: 'image/jpeg' });
+      if (upErr) throw upErr;
 
-      const { data } = supabase.storage.from('avatars').getPublicUrl(path)
+      const { data } = supabase.storage.from('avatars').getPublicUrl(path);
       // Cache-bust so the <img> refreshes after re-upload.
-      const publicUrl = `${data.publicUrl}?v=${Date.now()}`
+      const publicUrl = `${data.publicUrl}?v=${Date.now()}`;
 
       const { error: dbErr } = await supabase
         .from('user_profiles')
         .update({ avatar_url: publicUrl })
-        .eq('user_id', userId)
-      if (dbErr) throw dbErr
+        .eq('user_id', userId);
+      if (dbErr) throw dbErr;
 
-      queryClient.invalidateQueries({ queryKey: ['profile', userId] })
-      toast.success(t.photoUpdated)
+      queryClient.invalidateQueries({ queryKey: ['profile', userId] });
+      toast.success(t.photoUpdated);
     } catch {
-      toast.error(t.failedToUploadPhoto)
+      toast.error(t.failedToUploadPhoto);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
   }
 
   async function handleRemove() {
-    if (busy) return
-    setBusy(true)
+    if (busy) return;
+    setBusy(true);
     try {
-      await supabase.storage.from('avatars').remove([`${userId}/avatar.jpg`])
+      await supabase.storage.from('avatars').remove([`${userId}/avatar.jpg`]);
       const { error } = await supabase
         .from('user_profiles')
         .update({ avatar_url: null })
-        .eq('user_id', userId)
-      if (error) throw error
-      queryClient.invalidateQueries({ queryKey: ['profile', userId] })
-      toast.success(t.photoRemoved)
+        .eq('user_id', userId);
+      if (error) throw error;
+      queryClient.invalidateQueries({ queryKey: ['profile', userId] });
+      toast.success(t.photoRemoved);
     } catch {
-      toast.error(t.failedToUpdate)
+      toast.error(t.failedToUpdate);
     } finally {
-      setBusy(false)
+      setBusy(false);
     }
   }
 
@@ -109,7 +113,11 @@ export default function AvatarUpload({ userId, avatarUrl, email }: AvatarUploadP
         <div className="w-16 h-16 rounded-full bg-indigo-600 flex items-center justify-center overflow-hidden">
           {avatarUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={avatarUrl} alt="" className="w-full h-full object-cover" />
+            <img
+              src={avatarUrl}
+              alt=""
+              className="w-full h-full object-cover"
+            />
           ) : (
             <span className="text-2xl font-bold text-white">{letter}</span>
           )}
@@ -149,5 +157,5 @@ export default function AvatarUpload({ userId, avatarUrl, email }: AvatarUploadP
         )}
       </div>
     </div>
-  )
+  );
 }
