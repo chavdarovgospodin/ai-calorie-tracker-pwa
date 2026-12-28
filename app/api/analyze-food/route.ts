@@ -1,8 +1,8 @@
-import { GoogleGenerativeAI } from '@google/generative-ai';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createServerClient } from '@supabase/ssr';
-import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
+import { generateJson } from '@/lib/ai/gemini';
+import { checkAndRecordAiRequest } from '@/lib/ai/rate-limit';
 
 const FoodResultSchema = z.object({
   valid: z.boolean(),
@@ -29,23 +29,7 @@ const MAX_BASE64_LENGTH = Math.ceil((5 * 1024 * 1024 * 4) / 3);
 export async function POST(request: Request) {
   try {
     // 1. Auth check
-    const cookieStore = await cookies();
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      {
-        cookies: {
-          getAll() {
-            return cookieStore.getAll();
-          },
-          setAll(cookiesToSet) {
-            cookiesToSet.forEach(({ name, value, options }) =>
-              cookieStore.set(name, value, options),
-            );
-          },
-        },
-      },
-    );
+    const supabase = await createClient();
     const {
       data: { user },
     } = await supabase.auth.getUser();
@@ -89,9 +73,17 @@ export async function POST(request: Request) {
       );
     }
 
-    // 3. Gemini single-call validate + analyze
-    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY!);
-    const model = genAI.getGenerativeModel({ model: 'gemini-3.8-flash' });
+    // 3. Rate limit (after validation so malformed requests don't consume quota)
+    const { allowed } = await checkAndRecordAiRequest(
+      supabase,
+      user.id,
+      'analyze-food',
+    );
+    if (!allowed) {
+      return NextResponse.json({ error: 'rate_limited' }, { status: 429 });
+    }
+
+    // 4. Gemini single-call validate + analyze
 
     const textPrompt = `You are a food analyzer for a calorie tracking app. Your job is to:
 1. Determine if the input describes food, a meal, a drink, or ingredients
@@ -190,62 +182,24 @@ Return ONLY valid JSON, no markdown:
   } | null
 }`;
 
-    const prompt = imageBase64 ? imagePrompt : textPrompt;
+    const gemini = imageBase64
+      ? await generateJson(
+          [imagePrompt, { inlineData: { mimeType, data: imageBase64 } }],
+          FoodResultSchema,
+        )
+      : await generateJson(textPrompt, FoodResultSchema);
 
-    const timeoutPromise = new Promise<never>((_, reject) =>
-      setTimeout(() => reject(new Error('Gemini timeout')), 25000),
-    );
-
-    let geminiResult;
-    if (imageBase64) {
-      geminiResult = await Promise.race([
-        model.generateContent([
-          prompt,
-          { inlineData: { mimeType, data: imageBase64 } },
-        ]),
-        timeoutPromise,
-      ]);
-    } else {
-      geminiResult = await Promise.race([
-        model.generateContent(prompt),
-        timeoutPromise,
-      ]);
-    }
-
-    const responseText = geminiResult.response.text().trim();
-
-    let jsonStr = responseText.replace(/```json\n?|\n?```/g, '').trim();
-
-    const jsonMatch = jsonStr.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) {
-      console.error(
-        'No JSON object found in Gemini response:',
-        responseText.slice(0, 200),
-      );
-      return NextResponse.json(
-        { valid: false, reason: 'Could not parse AI response', result: null },
-        { status: 200 },
-      );
-    }
-    jsonStr = jsonMatch[0];
-
-    let parsed;
-    try {
-      parsed = FoodResultSchema.parse(JSON.parse(jsonStr));
-    } catch (parseError) {
-      console.error(
-        'JSON parse/validation error:',
-        parseError,
-        'Raw:',
-        jsonStr.slice(0, 200),
-      );
+    if (!gemini.ok) {
+      if (gemini.reason === 'timeout') {
+        return NextResponse.json({ error: 'timeout' }, { status: 504 });
+      }
       return NextResponse.json(
         { valid: false, reason: 'Could not parse AI response', result: null },
         { status: 200 },
       );
     }
 
-    return NextResponse.json(parsed);
+    return NextResponse.json(gemini.data);
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: 'Analysis failed' }, { status: 500 });
